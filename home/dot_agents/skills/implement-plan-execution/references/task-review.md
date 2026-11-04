@@ -33,8 +33,7 @@ Read [scenario IDs] in [requirements.md path], each block in full.
 
 ### Writer's claimed evidence
 Read the `Done when` lines in [writer report path].
-A claim, not proof. Check each line against the diff and the tests.
-Run `bash ~/.agents/hooks/writer-checks.sh show` from the repo. It prints the saved writer checks result for the tree as it is now: lint, types, and related tests on every changed path, with JUnit report paths. A result → it is your evidence for those checks: grep the JUnit reports for the tests the diff names, and do not re-run them. `No saved writer checks result` → re-run a claimed command when it is cheap and changes no state.
+A claim, not proof. Check each line against the diff and the tests. Re-run a claimed command when it is cheap and changes no state.
 
 ### The change
 Run `git diff -- [Files paths]`, and `git status` for new files. It is unstaged, and another task's changes may sit in the same tree, so review only these paths. Read the tests the diff names to see what they assert. Open a file when the diff cannot answer a question.
