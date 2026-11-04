@@ -6,7 +6,7 @@ The current part's last task is committed and the phase has another part → han
 
 1. Check: `git status` is clean apart from the plan directory. `git log -1` is the part's last task commit. Each claim in the part's `Ends with:` line maps to a closed task's `Done when`. A claim no closed task delivered → edit the line to what is true now, and name the change in the handoff
 2. Part check: run the part check in `references/part-check.md`. Every task the ledger marks `Surface: part check pending` ends with a `surface - done` entry before the handoff
-3. Verification: the last full-suite VERIFY came after the part's last edit, part check fix rounds included. A fix landed after the part check's VERIFY → one more full-suite VERIFY. Red → stop and ask: the part cannot end green
+3. Verification: a `## Verification` entry marked `full suite` whose `Tree` equals `bash ~/.agents/hooks/tree-key.sh` now, with `PASS`, covers the part. No such entry → one more full-suite VERIFY. Red → stop and ask: the part cannot end green
 4. Ledger: append `## Handoff - part [N.k] done - branch [branch] - [hash] - next: part [N.k+1], task [N]/[first open ID]`. Then one line per `Deviation:` or `## Ruling` from this part that the next part's tasks depend on. Nothing else: the per-task entries already hold the rest
 5. Report ≤8 lines: part done, tasks closed with scores, the part check verdicts, `Unverified:` lines, `## Found` items, and "Next part: start a fresh session and ask to continue the plan"
 6. End the session. No ship review and no PR: the phase is not mergeable until its last part
@@ -17,7 +17,7 @@ The last task in a phase's last part is committed, or setup found a phase whose 
 
 ### 1. Dispatch the ship reviewer
 
-One fresh `ship-reviewer` spawn judges the whole phase, every part of it. `[scope]` is `Ship review - [plan name], phase [N]`. `[base]` is `main`, or the earlier phase's branch when the user chose to stack. No VERIFY spawn runs at ship: Step 1 of the prompt runs the full suite.
+One fresh `ship-reviewer` spawn judges the whole phase, every part of it. `[scope]` is `Ship review - [plan name], phase [N]`. `[base]` is `main`, or the earlier phase's branch when the user chose to stack. No VERIFY spawn runs at ship. Step 1 of the prompt: a `## Verification` entry marked `full suite` whose `Tree` equals `bash ~/.agents/hooks/tree-key.sh` now, with `PASS` → paste that entry, and the ship reviewer does not re-run it. Otherwise Step 1 runs the full suite.
 
 The phase touched a surface a human operates → a Tester goes out in the same parallel dispatch, with the TESTER prompt from `references/part-check.md` and every operated scenario the phase serves, walked end to end on the branch. It is the last part's surface check: its Tasks block lists every task marked `Surface: part check pending`. A Tester PASS on a task → append that task's `surface - done` entry. A visual surface adds the DESIGN REVIEW prompt for the phase's screens as a set, where inconsistency between screens shows.
 
@@ -103,7 +103,7 @@ Security findings become tasks like any ship finding, grouped into one task per 
 Read [resolved shared rubric path]. Mandatory Acceptance criteria: [verbatim, every criterion mapped to this phase]. Accepted task findings and prior evidence: [ledger entries]. Preserve accepted findings unless new evidence changes their impact. Review integration, not another search for polish.
 
 ### Step 1 - full verification
-Run [test cmd], [lint cmd], [build cmd]: the whole suite, not the last task's subset. Red → report failing names and stop.
+[Run [test cmd], [lint cmd], [build cmd]: the whole suite, not the last task's subset. Red → report failing names and stop. | Already run on this exact tree, do not re-run: [the `## Verification` entry]. Copy its result under Suite.]
 
 ### Step 2 - scenario trace
 Scenarios to trace (verbatim from requirements.md):
@@ -143,7 +143,7 @@ Fix tasks from a ship run are committed → the ship runs again on what changed.
 
 | Judge | On a rerun |
 |---|---|
-| Ship reviewer | Runs, with `Rerun: judge only [rerun base]..HEAD` added to its prompt. Step 1 in full. Steps 2 and 3 cover the scenarios the fix tasks serve and that diff. Step 4 updates the draft |
+| Ship reviewer | Runs, with `Rerun: judge only [rerun base]..HEAD` added to its prompt. Step 1 as in a first run. Steps 2 and 3 cover the scenarios the fix tasks serve and that diff. Step 4 updates the draft |
 | Tester | Walks the scenarios the fix tasks serve, plus each scenario whose steps cross a changed path |
 | Design review | Only the screens that diff changes. None → skipped |
 | Security review | Only when that diff touches a path on the security surface or a path its findings named, or the ledger gained a `## Security note`. It judges that diff and those notes |

@@ -60,7 +60,7 @@ Every spawn is fresh per task. A fix round is the one exception: message the wri
 
 Three stores survive an interruption: the plan checkboxes, the `progress.md` ledger, and one git commit per task. The conversation does not.
 
-`progress.md` lives beside the plan. It is append-only, with fixed entry shapes. A task ID carries its phase: `2/2.3` is phase 2, task 2.3, and a single-phase `plan.md` is phase 1. Every report goes under its own heading. A writer's entry is the short report it returns, which names its full report file in the plan directory's `reports/`. The ledger never copies that file's contents. A judge's entry keeps only its `VERDICT` line, its `Findings` lines, its `Unverified` or `Could not exercise` line, and a Tester's or Design review's `Evidence` line. Never copy coverage, trace, or per-command lines. A fix round's headings end in `fix round N`. A judge's heading starts with its role from the table above. Each round ends in one `Decision` entry. A batch gets one `Verification` entry whose heading names every task it covers. It holds the VERIFY report's first line, `PASS` or `FAIL` with counts, and its failing-test lines.
+`progress.md` lives beside the plan. It is append-only, with fixed entry shapes. A task ID carries its phase: `2/2.3` is phase 2, task 2.3, and a single-phase `plan.md` is phase 1. Every report goes under its own heading. A writer's entry is the short report it returns, which names its full report file in the plan directory's `reports/`. The ledger never copies that file's contents. A judge's entry keeps only its `VERDICT` line, its `Findings` lines, its `Unverified` or `Could not exercise` line, and a Tester's or Design review's `Evidence` line. Never copy coverage, trace, or per-command lines. A fix round's headings end in `fix round N`. A judge's heading starts with its role from the table above. Each round ends in one `Decision` entry. A batch gets one `Verification` entry whose heading names every task it covers. It holds the VERIFY report's first line, `PASS` or `FAIL` with counts, its `Tree` line with `full suite` or `subset` after the hash, and its failing-test lines.
 
 ```markdown
 ## Phase started - phase 2 - branch feat/order-export
@@ -68,6 +68,7 @@ Three stores survive an interruption: the plan checkboxes, the `progress.md` led
 ## 2/2.3 writer report
 ## Verification - 2/2.3, 2/2.4
 PASS. `412 passed, 0 failed`
+Tree: 9f1e2d3 - full suite
 ## Task review - 2/2.3
 ## Decision - 2/2.3
 Score: 94. Decision: FIX. Deductions: Standards S1 minor -3, S2 minor -3
@@ -117,7 +118,9 @@ Writers run only the tests related to their change: the task's own test files, p
 
 ### 2. VERIFY the batch
 
-**Writer checks** decide where the full suite runs. They are on when setup finds the repo root on a line of `~/.config/ai/writer-checks.allow` and an executable `.agents/writer-checks.sh`. Then the stop hook runs lint, types, and related tests as each writer finishes, and sends a failure back once.
+**Writer checks** decide where the full suite runs. They are on when setup finds the repo root on a line of `~/.config/ai/writer-checks.allow` and an executable `.agents/writer-checks.sh`. Then the stop hook runs lint, types, and related tests as each writer finishes, and sends a failure back once. It saves each result under the tree hash, so a writer's last `run`, the hook, and a judge's `show` share one run of a tree.
+
+**Tree hash.** `bash ~/.agents/hooks/tree-key.sh` prints the hash of the working tree as it is now, `.plans` left out. Equal content gives an equal hash, committed or not, so a result recorded under a hash holds for any later state with that hash.
 
 | Writer checks | Full suite |
 |---|---|
