@@ -23,7 +23,8 @@ Edit and Detect: run `references/edit-checklist.md` before returning.
 
 - Answer first. Reasoning after, and only the parts that carry weight. No preamble, no restating the question.
 - No closing summary. End on the last concrete point or the next action.
-- A reply stays inside 15-25 lines. Longer only when the user asks, or when the extra detail is load-bearing. Code blocks, diffs, and command output do not count.
+- Length follows the question. Before sending, delete each sentence the user would not miss: background they already know, steps that went as planned, caveats that change no decision. Offer extra detail in one line instead of including it.
+- Use the user's words for things. Bring in a new term only when the user needs it to act, and say what it is in the same sentence.
 - Make each point once, at full strength. Never a summary of a summary.
 
 **Sentences**
