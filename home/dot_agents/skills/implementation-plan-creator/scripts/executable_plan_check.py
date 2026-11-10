@@ -13,7 +13,7 @@ from typing import Optional
 PART_LEAF_CAP = 6
 PHASE_PART_CAP = 3
 SHIP_FIXES_PART = "ship fixes"
-BATCH_CAP = 3
+WRITER_CAP = 10
 DETAIL_KEYS = ("Serves", "Files", "Blocked by", "Read first", "Change", "Done when")
 
 DASH = r"\s+[—–-]\s+"
@@ -448,27 +448,49 @@ def overlap_lines(plan_dir, first_number, second_number):
     return lines
 
 
-def pick_batch(phase, part_id):
+def running_leaves(phase, running_ids):
+    open_leaves = {leaf.id: leaf for leaf in phase.leaves.values() if not leaf.done} if phase else {}
+    for leaf_id in running_ids:
+        if leaf_id not in open_leaves:
+            raise ValueError(f"--running names {leaf_id}, not an open task")
+    return [open_leaves[leaf_id] for leaf_id in running_ids]
+
+
+def ready_leaves(phase, part_id, running_ids):
     leaves = phase.part_leaves(part_id) if part_id else list(phase.leaves.values())
     ready = []
     for leaf in leaves:
         blockers = [phase.leaves.get(blocker) for blocker in leaf.blockers()]
-        if not leaf.done and all(blocker and blocker.done for blocker in blockers):
+        if not leaf.done and leaf.id not in running_ids and all(blocker and blocker.done for blocker in blockers):
             ready.append(leaf)
-    batch, claimed = [], set()
+    return ready
+
+
+def free_slots(running):
+    runs_alone = any(not leaf.paths() for leaf in running)
+    if runs_alone:
+        return 0
+    return WRITER_CAP - len(running)
+
+
+def pick_batch(phase, part_id, running):
+    ready = ready_leaves(phase, part_id, {leaf.id for leaf in running})
+    slots = free_slots(running)
+    batch = []
+    claimed = set().union(*(leaf.paths() for leaf in running))
     for leaf in ready:
+        if len(batch) >= slots:
+            break
         paths = leaf.paths()
         overlap_unknown = not paths
         if overlap_unknown:
-            if not batch:
+            if not running and not batch:
                 batch.append(leaf)
             break
         if paths & claimed:
             continue
         batch.append(leaf)
         claimed |= paths
-        if len(batch) == BATCH_CAP:
-            break
     return ready, batch
 
 
@@ -518,7 +540,7 @@ def attention_items(phase, ledger, lint_errors):
     return items
 
 
-def run_part_lines(phase, ledger):
+def run_part_lines(phase, ledger, running):
     lines = []
     branch = ledger.branches.get(phase.number)
     lines.append(f"branch: {branch}" if branch else "branch: none yet: create it and append `## Phase started`")
@@ -529,16 +551,17 @@ def run_part_lines(phase, ledger):
         done = sum(leaf.done for leaf in part_leaves)
         label = part.id if part else "whole phase"
         lines.append(f"part: {label}  {done}/{len(part_leaves)}  ends after {part_leaves[-1].id}, then {'ship' if is_last else 'handoff'}")
-    ready, batch = pick_batch(phase, part.id if part else None)
+    ready, batch = pick_batch(phase, part.id if part else None, running)
     if not phase.leaves:
         lines.append("ready: none: the phase has no leaf tasks")
     else:
-        lines.append("ready: " + (" ".join(leaf.id for leaf in ready) or "none: open tasks wait on blockers that are not done"))
+        nothing_ready = "none: open tasks are running or wait on blockers that are not done" if running else "none: open tasks wait on blockers that are not done"
+        lines.append("ready: " + (" ".join(leaf.id for leaf in ready) or nothing_ready))
     lines.append("batch: " + (" ".join(leaf.id for leaf in batch) or "none"))
     return lines
 
 
-def status(plan_dir, only=None):
+def status(plan_dir, only=None, running_ids=()):
     phases = load_phases(plan_dir)
     ledger = read_ledger(plan_dir)
     lint_errors = sum(finding.is_error for finding in lint_phases(plan_dir, phases, ledger))
@@ -550,6 +573,7 @@ def status(plan_dir, only=None):
         lines.append("runnable: " + " ".join(str(number) for number in runnable))
     candidates = [phase for phase in phases if only is None or phase.number == only]
     phase = next((phase for phase in candidates if is_current(phase, ledger)), None)
+    running = running_leaves(phase, running_ids)
     if phase is None:
         lines.append("state: done")
         return lines
@@ -557,7 +581,7 @@ def status(plan_dir, only=None):
     lines.append(f"current: phase {phase.number}  {phase.path.name}")
     lines.append(f"state: {state}")
     if state == "run-part":
-        lines.extend(run_part_lines(phase, ledger))
+        lines.extend(run_part_lines(phase, ledger, running))
     elif state == "ship-resume":
         lines.append(f"branch: {ledger.branches.get(phase.number)}")
     items = attention_items(phase, ledger, lint_errors)
@@ -567,12 +591,18 @@ def status(plan_dir, only=None):
     return lines
 
 
+def leaf_id_list(text):
+    ids = (token.strip() for token in text.split(","))
+    return list(dict.fromkeys(leaf_id for leaf_id in ids if leaf_id))
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("lint", "status", "overlap"))
     parser.add_argument("plan_dir", type=Path)
     parser.add_argument("phases", nargs="*", type=int, help="overlap: the two phase numbers")
     parser.add_argument("--phase", type=int, help="status: report this phase instead of the first open one")
+    parser.add_argument("--running", type=leaf_id_list, default=[], help="status: comma-separated IDs of tasks with a writer running, as in 2.1,2.3")
     args = parser.parse_args(argv[1:])
     if (args.command == "overlap") != (len(args.phases) == 2):
         parser.error("overlap takes two phase numbers, and only overlap takes them")
@@ -589,7 +619,7 @@ def main(argv):
             lines = overlap_lines(args.plan_dir, *args.phases)
             print("\n".join(lines) or "overlap: none")
             return 1 if lines else 0
-        print("\n".join(status(args.plan_dir, args.phase)))
+        print("\n".join(status(args.plan_dir, args.phase, args.running)))
         return 0
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
