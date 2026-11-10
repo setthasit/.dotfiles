@@ -36,6 +36,7 @@ The cleanup writer's `ID -> fixed | declined` lines are its self-check, because 
 - A failure for any other reason is not red: a syntax error in the test, a wrong path, a missing fixture, or another task's half-written file. Fix a cause inside Files and run again, otherwise use the `red not captured` line
 - A test green before the change → tighten its assertion until it fails, or use the `before and after` line when it pins behaviour the code already has
 - Never stash, check out, or revert a file to rebuild the before state: tasks share one uncommitted tree, and that edit breaks or loses a sibling's work
+- In a task worktree, after a commit, the Writer section of `references/worktrees.md` rebuilds the before state instead. `git stash` stays barred there too, because every worktree of a repo shares one stash
 
 The full report gives each self-check item with its evidence, and each `Proof:` line with the command that produced it.
 

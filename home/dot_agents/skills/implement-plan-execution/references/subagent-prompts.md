@@ -4,6 +4,7 @@ Prompts for the SCOUT, CODE, and VERIFY spawns. Which agent runs each: the **Rol
 
 - The subagent inherits **nothing**. Anything it needs and cannot find from a pointer goes in the prompt
 - Pass **pointers, not payloads**: the plan's `Read first` lines, symbol names, "follow the pattern in X". Paste code only when ≤10 lines and decisive
+- Mode placeholders. In a shared tree, [report directory] is [plan dir]/reports and [scripts directory] is [plan dir]/scripts. In task worktrees, by `references/worktrees.md`, they are the reports and scripts paths its Writer section names, under `<your worktree root>/[relative plan dir]/`. [relative plan dir] is [plan dir] relative to the root of the checkout that holds it, and [base commit] is the base its **Dispatch** names
 
 ## SCOUT - context brief (unfamiliar areas, missing pointers)
 
@@ -55,16 +56,20 @@ Every line under Done when holds, verified by you. Stop there, even if you see m
 ### Self-check and proof (writer proof on only)
 Before your first edit, read the Self-check and Proof sections of the `implement-plan-execution` skill's `references/writer-proof.md`: Proof asks for runs before the source changes. Before you report, add the lines they name. Your judge's list: [the SPEC list or the MECHANICAL CHECK Judge list, with its file, as `references/writer-proof.md` names it].
 
+### Task worktree (task worktrees only)
+You work in a worktree of your own. Before your first edit, read the Writer section of the `implement-plan-execution` skill's `references/worktrees.md`, and follow it. Base: [base commit]. Plan directory, relative to your worktree root: [relative plan dir].
+
 ### Rules
 - Implement ONLY this task. No extra features, no drive-by refactors
 - Add or update tests covering the scenarios served, asserting real values
 - Run only the tests related to your change before reporting: the test files in Files, plus the tests that load a file you changed. [related-test command from the part brief, or "Find them by searching the test folder for each changed file's path or exported name"]. Never run the full suite: VERIFY runs it. No related test found → say so in the report
 - A stop hook may run the repo's writer checks when you finish and send a failure back. Fix a failure inside Files and finish again. A failure still there, or outside Files → name each failing check under Verification in your report
 - Every command that starts the app, a server, a game, or any long job runs under a time limit, such as `timeout <seconds>`. A run that hits the limit is a failure to report, never a reason to run it again without one
-- A driver, smoke, or soak script: look in the repo's tools and in [plan dir]/scripts/ first. A script later tasks or phases will run again belongs in the repo, and only when Files names it. A one-off goes in [plan dir]/scripts/ and is named in your report
+- A driver, smoke, or soak script: look in the repo's tools and in [plan dir]/scripts/ first. A script later tasks or phases will run again belongs in the repo, and only when Files names it. A one-off goes in [scripts directory]/ and is named in your report
 - UI, mobile, TUI, or CLI change → leave it runnable and name in your report the exact command, route, screen, or flag needed to reach it. At the end of the part a Tester operates it and a Design review judges how it looks. You certify neither yourself
 - A visual change → use the repo's existing components and design tokens, never a hand-rolled colour, spacing, radius, or shadow, and handle the loading, empty, and error states the scenarios state
-- Do NOT commit. Leave changes unstaged. Do NOT edit any file in the plan directory, apart from your report files and [plan dir]/scripts/
+- Do NOT commit. Leave changes unstaged. Do NOT edit any file in the plan directory, apart from your report files and [plan dir]/scripts/ (shared tree only)
+- Commit as the Writer section of `references/worktrees.md` says. Never edit a plan file. Write your report and one-off scripts only where it says (task worktrees only)
 - Do NOT mention the plan anywhere you write: no plan filename, task ID, phase number, or requirement ID in code, comments, tests, config, or docs
 
 ### Previous review feedback (retry only)
@@ -74,7 +79,7 @@ Before your first edit, read the Self-check and Proof sections of the `implement
 [Unselected findings and recorded reasons. Preserve these as context. Do not fix them automatically.]
 
 ### Report
-Write the full report to [plan dir]/reports/[phase]-[ID]-writer.md:
+Write the full report to [report directory]/[phase]-[ID]-writer.md:
 - Done when: each line → holds / does not hold, with the exact command run and the output line that proves it
 - Files changed, one line each with the reason
 - Tests added/updated (names only)
@@ -89,6 +94,7 @@ Then return at most 10 lines:
 - Self-check: one line, by that file (writer proof on only)
 - Proof: one line per shape that file names, outside the cap (writer proof on only)
 - Tests run: the related-test command, pass/fail with counts
+- Worktree and Commits: as the Writer section names them (task worktrees only)
 - Deviations: none, or one line each
 - Not verified: none, or one line each
 ```
