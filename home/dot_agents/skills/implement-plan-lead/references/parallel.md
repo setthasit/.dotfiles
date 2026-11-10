@@ -13,6 +13,7 @@ All hold, otherwise run serial with no new ruling:
 - Every phase on the `runnable:` line with a `## Phase started` is a running lane: a phase started serially finishes serially
 - At or below Y, the line holds two unstarted phases, or one unstarted phase beside a running lane
 - The base branch is not moving by hand: the user is not committing to it during the run
+- No stack runs, by `references/stacking.md`: a stacked phase and its base are already two
 
 ## 2. Detail both phases
 
@@ -86,7 +87,7 @@ Before step 4, and again before step 6, check `git merge-base --is-ancestor <bas
 ```
 ## Merge base - phase [N]
 
-Run `git merge -m "[AI] merge base into phase branch" [base]`. It stops on a conflict → `git merge --abort`, and report QUESTION with the conflicted paths. It merges → run the skill's Ship rerun, with the pre-merge HEAD as the rerun base. Report SHIP.
+From now on your ship's base is [base]. Run `git merge -m "[AI] merge base into phase branch" [base]`. It stops on a conflict → `git merge --abort`, and report QUESTION with the conflicted paths. It merges → run the skill's Ship rerun, with the pre-merge HEAD as the rerun base. Report SHIP.
 ```
 
 A conflict, or a failure caused by the other lane, means the Parallel check was wrong. Message the coordinator to add a task that merges the base and resolves it, and append `## Ruling - rest of this plan runs serial - [factor] was wrong - [evidence]`. The second lane's full suite and ship rerun on the merged code stop a wrong call from reaching the base.
@@ -101,5 +102,5 @@ After an interruption, `git worktree list` names the lanes and any task worktree
 
 | `git -C <worktree> status --short` | Action |
 |---|---|
-| Prints nothing | `git -C <worktree> checkout --detach`, **Bring back**, then spawn the part `plan_check.py status <plan dir> --phase [N]` names, with the `Lane` block |
+| Prints nothing | `git -C <worktree> checkout --detach`, **Bring back**, then spawn the part `plan_check.py status <plan dir> --phase [N]` names, with the `Lane` block, and with its stacked step by `references/stacking.md` when a `## Ruling - phase [N] stacks on` names the phase |
 | Prints anything | **Stop the run**, and name the worktree: its uncommitted work needs the user |
