@@ -101,7 +101,7 @@ Dispatch nothing new, let running spawns report, and close what passed. Then nam
 
 ## Resume
 
-Before the first dispatch. First, a ticked task with no `done` entry whose landing commit `git log` shows gets close-out item 3 with that hash, then step 4 of **Integrate and close** when its worktree is still there. Then, for each worktree under `<main root>/.claude/worktrees/` that a writer report's `Worktree:` line in the ledger names:
+Before the first dispatch. A worktree that a writer report of a task in a `## Chain` ledger entry names belongs to a chain: **Resume** in `references/chains.md` decides it. First, a ticked task with no `done` entry whose landing commit `git log` shows gets close-out item 3 with that hash, then step 4 of **Integrate and close** when its worktree is still there. Then, for each worktree under `<main root>/.claude/worktrees/` that a writer report's `Worktree:` line in the ledger names:
 
 | State | Action |
 |---|---|

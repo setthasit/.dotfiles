@@ -8,7 +8,7 @@ Task-worktree mode only, by **When** in `references/worktrees.md`. There every `
 
 ## Dispatch
 
-The head goes out as its `batch:` leaf does, by **Dispatch** in `references/worktrees.md`: the CODE prompt for the head, with the CHAIN block below after its **Task worktree** block. The other chain tasks get no spawn of their own. Every chain ID goes in `--running` from that dispatch until it closes, so each counts as a task in flight.
+The head goes out as its `batch:` leaf does, by **Dispatch** in `references/worktrees.md`: the CODE prompt for the head, with the CHAIN block below after its **Task worktree** block. The other chain tasks get no spawn of their own. Every chain ID goes in `--running` from that dispatch until it closes, so each counts as a task in flight. That dispatch appends `## Chain - [phase] - [IDs in chain order]` to the ledger.
 
 Each report's `Commits:` line names only its new commits. Its base is the writer's last reported tip, or the dispatch base for the first report. Step 1 of **On a writer report** in `references/worktrees.md` checks it against that, in place of the task's base by **Dispatch**. A task's own commits are the ranges its reports name, and its base is the base of its first report.
 
@@ -35,6 +35,10 @@ By **Conflict** in `references/worktrees.md`, with these changes. The CONFLICT p
 ## Stop
 
 By **Stop** in `references/worktrees.md`. A chain task the writer never started stays open in the plan.
+
+## Resume
+
+A chain's worktrees are every worktree that a writer report of one of its tasks names, the tasks of a `## Chain` ledger entry. The first step of **Resume** in `references/worktrees.md` still records a missing `done` entry, but the step 4 of **Integrate and close** that it runs, and its rows, never apply to them. The chain's tasks land only by **Close** above, so a passed task waits for every earlier chain task. Each of its worktrees goes by step 4 only at the chain's last close, against the last tip reported from it, and until then is kept and named in the setup summary. A chain task that still needs its writer, for a fix or a first start, goes to a fresh worktree spawn of the same agent from the chain's last reported tip, as **Fix round** above sends one for a gone writer, with the CHAIN block for the tasks not yet started. The chain's last landed commit is the latest of: the last own commit of the last chain task with a `done` entry, a conflict report's base, or the dispatch base.
 
 ## CHAIN block
 
