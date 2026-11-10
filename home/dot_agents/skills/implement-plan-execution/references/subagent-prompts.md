@@ -5,6 +5,7 @@ Prompts for the SCOUT, CODE, and VERIFY spawns. Which agent runs each: the **Rol
 - The subagent inherits **nothing**. Anything it needs and cannot find from a pointer goes in the prompt
 - Pass **pointers, not payloads**: the plan's `Read first` lines, symbol names, "follow the pattern in X". Paste code only when ≤10 lines and decisive
 - Mode placeholders. In a shared tree, [report directory] is [plan dir]/reports and [scripts directory] is [plan dir]/scripts. In task worktrees, by `references/worktrees.md`, they are the reports and scripts paths its Writer section names, under `<your worktree root>/[relative plan dir]/`. [relative plan dir] is [plan dir] relative to the root of the checkout that holds it, and [base commit] is the base its **Dispatch** names
+- Lines marked `(blind test only)` go only into the prompt of a leaf with a `Blind test of:` line, by `references/blind-tests.md`
 
 ## SCOUT - context brief (unfamiliar areas, missing pointers)
 
@@ -59,6 +60,11 @@ Before your first edit, read the Self-check and Proof sections of the `implement
 ### Task worktree (task worktrees only)
 You work in a worktree of your own. Before your first edit, read the Writer section of the `implement-plan-execution` skill's `references/worktrees.md`, and follow it. Base: [base commit]. Plan directory, relative to your worktree root: [relative plan dir].
 
+### Blind test (blind test only)
+You write the tests for tasks [IDs] before their code exists, against contract task [IDs] alone. Read their task blocks, their scenarios, and the contract's Files.
+Never open, search, diff, or `git show` these paths at any commit, or look in another writer's worktree: [bar list, by **Dispatch** in `references/blind-tests.md`].
+Your tests fail until those tasks land: a run of your own test cases failing for the reason Done when states is your done line, reported as the part brief says. Fix every other failure.
+
 ### Rules
 - Implement ONLY this task. No extra features, no drive-by refactors
 - Add or update tests covering the scenarios served, asserting real values
@@ -107,6 +113,7 @@ Verification only. Do not judge the diff. Do not edit, stage, or commit any file
 Tasks under check: [task IDs]. Their changes are [uncommitted in this worktree | committed in range <base>..<head>].
 Files per task, one line each:
 [task ID]: [Files paths]
+Expected failures: [blind test files with their task IDs, by `references/blind-tests.md`, or none]
 
 Run each command once, from [working directory]:
 1. [test cmd: the full suite for a writer batch or a part check. The scope table in `SKILL.md` step 2 decides the commands for a fix round or a docs-only or script-only change]
@@ -116,7 +123,7 @@ Run each command once, from [working directory]:
 Rules:
 - Never fix anything. Never re-run a command to get a pass
 - A command that cannot run is unavailable. Report its exact error. Do not substitute another command
-- Attribute each failing test to the task whose Files hold its path. No such task → `unattributed`
+- A failing test in an Expected failures file → `expected: blind test [ID]`. Attribute any other failing test to the task whose Files hold its path. No such task → `unattributed`
 
 Report back in at most 15 lines, plus one line per failing test:
 - First line: `PASS` when every command passed, otherwise `FAIL`, then the test counts as `N passed, M failed`

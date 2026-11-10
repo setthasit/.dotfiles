@@ -114,9 +114,9 @@ Run `references/setup.md` before the first dispatch. `plan_check.py status` is t
 
 One fresh writer per leaf, with the CODE prompt. Point it at its task block in the phase file and its scenarios in `requirements.md` by ID, never a pasted copy. Write out only what no file holds: the must-not-break list, task-mapped Acceptance criteria, and selected prior feedback, verbatim.
 
-**Part brief.** Text every prompt in the part would repeat goes in one file, written once before the part's first dispatch: `<plan dir>/briefs/<phase>.<part>.md`. It holds the Goal, the project rules, the resolved rubric path, the test commands, whether writer checks are on, and the project's run rules. Each prompt names the file and says to read it first, instead of pasting the text. A ruling that changes a rule edits the brief before the next dispatch.
+**Part brief.** Text every prompt in the part would repeat goes in one file, written once before the part's first dispatch: `<plan dir>/briefs/<phase>.<part>.md`. It holds the Goal, the project rules, the resolved rubric path, the test commands, whether writer checks are on, and the project's run rules. Each prompt names the file and says to read it first, instead of pasting the text. A ruling that changes a rule edits the brief before the next dispatch. A part holding a blind test also gets the line **Part brief** in `references/blind-tests.md` gives.
 
-A leaf with a `Risk:` line runs `references/approach-check.md` first: its writer starts on code only after that check passes.
+A leaf with a `Risk:` line runs `references/approach-check.md` first: its writer starts on code only after that check passes. A leaf with a `Blind test of:` line runs by `references/blind-tests.md`.
 
 Writers run only the tests related to their change: the task's own test files, plus the tests that load a file the task changed. The project's related-test command, when setup found one, decides the list. The full suite runs at VERIFY, step 2.
 

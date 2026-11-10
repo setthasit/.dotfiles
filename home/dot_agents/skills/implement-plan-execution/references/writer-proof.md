@@ -29,6 +29,7 @@ The cleanup writer's `ID -> fixed | declined` lines are its self-check, because 
 | No test for new behaviour: a refactor, a rename, or a test that pins behaviour the code already has | `Proof: before and after: <tests or related-test command> pass both times: <passing line>` |
 | No test loads the changed paths | `Proof: none - <reason>` |
 | The source changed before the red run | `Proof: <test> red not captured - <reason>` |
+| A blind test, by `references/blind-tests.md` | `Proof: <test> red as stated: <failing line>`, one line per test, with no green line |
 
 - Red first: write the test and run it before changing the source it covers. Then change the source and run it again
 - Before and after: run the related tests before the first edit and after the last
@@ -45,6 +46,6 @@ The full report gives each self-check item with its evidence, and each `Proof:` 
 The coordinator runs it before a task's judges, its re-review, the CLOSED-LIST REVIEW, or the send-back's judge starts. The short report carries:
 
 - One `Self-check:` line with a verdict for every item of the named list. For the cleanup, an `ID ->` line for every listed ID
-- At least one `Proof:` line in a shape above. A `red:` line holds both its failing and its passing line
+- At least one `Proof:` line in a shape above. A `red:` line holds both its failing and its passing line. A `red as stated:` line holds its failing line only
 
 A line missing or out of shape → message the writer once for it. Its answer goes on to the judge whatever it holds. Check only the shape, never whether a line is true.
