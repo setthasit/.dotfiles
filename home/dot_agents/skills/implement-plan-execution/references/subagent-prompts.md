@@ -52,6 +52,9 @@ Read the rubric the part brief names. Mandatory Acceptance criteria: [verbatim].
 The plan gives pointers and shapes, not code to paste. Read the files in Read first and the real conventions, then choose the implementation that fits the repo and meets Done when. Deviate when the repo demands it, and say so in the report.
 Every line under Done when holds, verified by you. Stop there, even if you see more to do. Report it instead. Cannot reach Done when inside Files → stop and report. Do not widen the task.
 
+### Self-check and proof (writer proof on only)
+Before you report, follow the Self-check and Proof sections of the `implement-plan-execution` skill's `references/writer-proof.md`. Your judge's list: [the SPEC list or the MECHANICAL CHECK Judge list, with its file, as `references/writer-proof.md` names it].
+
 ### Rules
 - Implement ONLY this task. No extra features, no drive-by refactors
 - Add or update tests covering the scenarios served, asserting real values
@@ -75,6 +78,7 @@ Write the full report to [plan dir]/reports/[phase]-[ID]-writer.md:
 - Done when: each line → holds / does not hold, with the exact command run and the output line that proves it
 - Files changed, one line each with the reason
 - Tests added/updated (names only)
+- Self-check and Proof, with the evidence and commands that file asks for (writer proof on only)
 - Verification: each command run, pass/fail, failing test names only (no full output)
 - Deviations from the plan, and why
 - Anything you could not verify
@@ -82,6 +86,8 @@ Write the full report to [plan dir]/reports/[phase]-[ID]-writer.md:
 Then return at most 10 lines:
 - Report: [the file path]
 - Done when: one line per line → holds / does not hold, the command, and the output line that proves it
+- Self-check: one line, by that file (writer proof on only)
+- Proof: one line per shape that file names, outside the cap (writer proof on only)
 - Tests run: the related-test command, pass/fail with counts
 - Deviations: none, or one line each
 - Not verified: none, or one line each
