@@ -592,7 +592,7 @@ def main(argv):
     parser.add_argument("plan_dir", type=Path)
     parser.add_argument("phases", nargs="*", type=int, help="overlap: the two phase numbers")
     parser.add_argument("--phase", type=int, help="status: report this phase instead of the first open one")
-    parser.add_argument("--running", type=leaf_id_list, default=[], help="status: comma-separated IDs of tasks with a writer running, as in 2.1,2.3")
+    parser.add_argument("--running", type=leaf_id_list, default=[], help="status: comma-separated IDs of tasks in flight: writing, under review, or in a fix round, as in 2.1,2.3")
     parser.add_argument("--rolling", action="store_true", help=f"status: allow up to {WRITER_CAP} writers at once instead of a batch of {BATCH_CAP}")
     args = parser.parse_args(argv[1:])
     if (args.command == "overlap") != (len(args.phases) == 2):

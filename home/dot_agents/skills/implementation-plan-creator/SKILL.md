@@ -45,7 +45,7 @@ A phase over ten leaf tasks is cut into parts, so one execution session can fini
 - Parts are `### Part {N}.{k}: {name}` sections inside the phase's one file. A single-phase `plan.md` is phase 1. Task IDs run on across parts: part 2 starts at the next task number
 - A part may leave code that nothing calls yet. It never leaves the branch red: every part ends with build and tests green and every task committed. Only the whole phase must be mergeable
 - Cut where no task is blocked by a task in a later part
-- Aim for waves of up to ten writers. The executor runs together up to ten leaves with no edge between them and no shared path in `Files`. Order and cut the leaves so most of them can run beside another. A part where most leaves would run alone → say so when presenting, with the edges or shared files that force it
+- Aim for waves of up to ten writers. The executor runs together leaves with no edge between them and no shared path in `Files`: up to ten in rolling dispatch, three per batch otherwise. Order and cut the leaves so most of them can run beside another. A part where most leaves would run alone → say so when presenting, with the edges or shared files that force it
 - Each part opens with an `Ends with:` line. It states what is true on the branch after the part: the symbols, contracts, and behaviour the next part builds on. The next session starts from that line and the code, not from this session's memory
 
 ### Outline phases: detail one phase at a time
