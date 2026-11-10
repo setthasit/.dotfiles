@@ -15,9 +15,9 @@ A report arrives → act on it in that turn, then end the turn. Several reports 
 | Report | Action, in the same turn |
 |---|---|
 | Approach check | By `references/approach-check.md`. Passed → dispatch that task's writer |
-| Writer, or its answer to a proof request | Its proof check and scope check by step 3. A `Done when` line with no proof → message that writer, and no judge yet. Proven → dispatch that task's judges by the **Role → agent** table at once, while the other writers run. No VERIFY spawn |
+| Writer, or its answer to a proof request | Its proof check and scope check by step 3. A line missing under step 3's checks → message that writer, and no judge yet. Proven → dispatch that task's judges by the **Role → agent** table at once, while the other writers run. No VERIFY spawn |
 | Judge | Score with `references/scoring.md` and route by `references/drift.md` at once. PASS on the latest reviewed diff, with no check the writer reports still failing → close it out now. FIX or BLOCKED → that task's fix round by `references/fix-round.md` |
-| Fix-round writer | That task's re-review, by `references/fix-round.md`, with no VERIFY spawn |
+| Fix-round writer, or its answer to a proof request | With writer proof on, that task's proof check by `references/writer-proof.md` first. Then its re-review, by `references/fix-round.md`, with no VERIFY spawn |
 
 The third failed review on one task goes to the Diagnose scout by step 4. It holds that task only.
 
