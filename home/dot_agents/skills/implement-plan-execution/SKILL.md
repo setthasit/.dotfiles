@@ -20,8 +20,8 @@ This session is the coordinator. It lives longest in the run, so every token it 
 | Read | plan files; `requirements.md` Goal, Non-goals, Quality bar, Security scope, and Acceptance only; `progress.md` tail; subagent briefs and reports; the two scoring files; package manifests, CI config, `~/.config/ai/writer-checks.allow`, and the repo's `.agents/writer-checks.sh` at setup. Read a skill's reference file with the file-read tool, one file per read, never through a shell command or chained with `cd` or `git` |
 | Edit | plan checkboxes and structural plan edits; `progress.md`; the part brief in the plan directory's `briefs/` |
 | Run | `python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py` `lint` and `status` on the plan directory; `grep '^## Security note'` on the ledger at ship |
-| Spawn, message | dispatch and message subagents |
-| Git | `status`, `log`, `diff --stat`, `rev-parse --show-toplevel`, `checkout -b`, `checkout <phase branch>`, `add <explicit files>`, `commit` |
+| Spawn, message | dispatch and message subagents; message your lead |
+| Git | `status`, `log`, `diff --stat`, `rev-parse --show-toplevel`, `checkout -b`, `checkout <phase branch>`, `add <explicit files>`, `commit -- <explicit files>` |
 | Lane | the steps of the prompt's `Lane` block, and a `Merge base` message from the lead, when the prompt has them |
 
 Everything else is a spawn: reading a source or test file, running a test, lint, build, or the app, diagnosing a failure, reviewing a diff, fixing a finding. Reaching for one of those means a dispatch was skipped.
@@ -48,7 +48,7 @@ Every dispatch picks its agent and prompt from this table. Prompts named in capi
 | Design review | `uxui-design-review` | beside the part's Tester, when a task in the part changed a web UI or mobile screen. Never for a TUI or CLI | DESIGN REVIEW, `references/part-check.md` |
 | Context brief | `scout` | `Read first` is missing or stale, or the area is unfamiliar | SCOUT |
 | Diagnose | `scout` | the third failed review on one task (step 4) | DIAGNOSE, `references/fix-round.md` |
-| Ship reviewer | `ship-reviewer` | the last task of the phase's last part is committed | SHIP REVIEW, `references/ship.md` |
+| Ship reviewer | `ship-reviewer` | the last task of the phase's last part is committed. Rolling mode: its last close-out, with nothing in flight | SHIP REVIEW, `references/ship.md` |
 | Craft pass | `tester` when the phase touched a surface a human operates, otherwise `ship-reviewer` | once per phase, at ship, beside the ship review | CRAFT, `references/ship.md` |
 | Security review | `security-reviewer` | at ship, beside the ship review, when a leaf touched the security surface, the ledger holds a `## Security note` for this phase, or a `Security:` line or a Mandatory line that asks for a security review maps to the phase | SECURITY REVIEW, `references/ship.md` |
 
@@ -116,7 +116,7 @@ A leaf with a `Risk:` line runs `references/approach-check.md` first: its writer
 
 Writers run only the tests related to their change: the task's own test files, plus the tests that load a file the task changed. The project's related-test command, when setup found one, decides the list. The full suite runs at VERIFY, step 2.
 
-**Batch rule.** One parallel dispatch spawns the leaves on the `batch:` line of `plan_check.py status`, each as its own writer. The script allows at most ten, all in the current part, every `Blocked by` ID already `[x]`, and `Files` pairwise disjoint. Never widen a batch beyond that line.
+**Batch rule.** One parallel dispatch spawns the leaves on the `batch:` line of `plan_check.py status`, each as its own writer. The script allows at most three, all in the current part, every `Blocked by` ID already `[x]`, and `Files` pairwise disjoint. Never widen a batch beyond that line.
 
 - Up to three leaves may share a single `sonic` spawn only when mechanical, same file, no branching, and off the security surface
 - Two stacks in one plan → one spawn per stack, stack named in every prompt
@@ -166,7 +166,7 @@ Run each fix round by `references/fix-round.md`.
 Close out only with a PASS decision on the latest reviewed diff and green required verification: the batch VERIFY, or with writer checks on, no check the writer reports still failing. Close a batch one task at a time in plan order. A sibling never borrows another task's acceptance.
 
 1. Plan: `- [ ]` → `- [x]` for this task. Read the line back: it shows `- [x] <id>:`
-2. Stage the touched source files by explicit path, never the plan, and commit with `[AI] <imperative summary>` (≤50 chars). Already committed work with no edits keeps its reviewed hash and gets no empty commit
+2. Stage the touched source files by explicit path, never the plan, then `git commit -m "[AI] <imperative summary>" -- <the task's touched paths>` (summary ≤50 chars). The path-scoped `commit -- ` keeps a sibling's fix-round snapshot, staged in the shared index, out of this task's commit. Already committed work with no edits keeps its reviewed hash and gets no empty commit
 3. Ledger: append the `## <phase>/<id> - done - <hash>` entry. The task changed a surface a human operates → the entry adds `Surface: part check pending`, never the writer's word. The part check in `references/part-check.md` records the evidence
 4. Report ≤6 lines: task ID, decision and score, accepted findings, verification, hash, next task. Re-run `plan_check.py status` for the next batch
 
@@ -185,4 +185,4 @@ Stop and ask when:
 
 ## End of a part
 
-The last task of the current part is committed → run `references/ship.md`. Another part follows → the handoff, and the session ends. The phase's last part → the ship. Push and PR creation always need explicit approval.
+The last task of the current part is committed → run `references/ship.md`. In rolling mode that is the part's last close-out, with nothing in flight. Another part follows → the handoff, and the session ends. The phase's last part → the ship. Push and PR creation always need explicit approval.

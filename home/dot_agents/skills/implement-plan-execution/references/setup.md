@@ -23,7 +23,7 @@ Once per session, before any dispatch. Every item is a read of a planning file, 
 
 | `state:` | Action |
 |---|---|
-| `run-part` | Proceed. `part:` names the current part, its last task, and whether a handoff or the ship follows it. `batch:` is the first dispatch, and in rolling mode later dispatches come from `status --running` by `references/rolling.md`. Read the current part's `Ends with:` line and the previous part's |
+| `run-part` | Proceed. `part:` names the current part, its last task, and whether a handoff or the ship follows it. Batch mode: `batch:` is the first dispatch. Rolling mode: run `status --rolling` before the first dispatch and dispatch its `batch:` line, and every later dispatch comes from `status --rolling --running` by `references/rolling.md`. Read the current part's `Ends with:` line and the previous part's |
 | `ship-resume` | No writer. Continue from the Ship section of `references/ship.md` on the printed branch |
 | `ask-shipped` | Ask whether the phase already shipped. Yes → append `## Shipped - phase [N] - recorded by user`. No → ship it |
 | `ask-branch` | The phase has done tasks but no `## Phase started` entry. Ask for the phase's branch, then append `## Phase started - phase [N] - branch [branch]` |

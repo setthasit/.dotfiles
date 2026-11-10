@@ -23,17 +23,17 @@ The third failed review on one task goes to the Diagnose scout by step 4. It hol
 
 ## Close-out in pass order
 
-A task closes in the turn its PASS is scored, by step 5 items 1 to 3 unchanged, even while an earlier task in plan order is still under review. Each closed task gets its own commit and its own `done` entry. Item 4's re-run of `status` is the fill below.
+A task closes in the turn its PASS is scored, by step 5 items 1 to 3 unchanged, even while an earlier task in plan order is still under review. Each closed task gets its own commit and its own `done` entry. The commit names its paths, `git commit -m "[AI] ..." -- <the task's touched paths>` by item 2: a task in a fix round has its snapshot staged in the shared index, and a plain `commit` would take it. Item 4's re-run of `status` is the `--rolling` fill below.
 
 ## Fill free slots
 
 After every close-out, and at any wake with fewer than ten tasks in flight, run:
 
 ```
-python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py status <plan dir> --running <every in-flight ID, comma-separated>
+python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py status <plan dir> --rolling --running <every in-flight ID, comma-separated>
 ```
 
-Dispatch exactly its `batch:` line in one parallel dispatch, each leaf by step 1, a `Risk:` line through its approach check first. `batch: none` → dispatch nothing. Never pick a leaf yourself and never widen the line: the script holds the blocker, shared-path, and ceiling rules. A status call that leaves out an in-flight ID offers that task again.
+Every `status` call in rolling mode carries `--rolling`, the part's first dispatch included: without it the script caps the `batch:` line at three. Dispatch exactly its `batch:` line in one parallel dispatch, each leaf by step 1, a `Risk:` line through its approach check first. `batch: none` → dispatch nothing. Never pick a leaf yourself and never widen the line: the script holds the blocker, shared-path, and ceiling rules. A `status --rolling` call that leaves out an in-flight ID offers that task again.
 
 ## The full suite runs on a quiet tree
 
@@ -41,4 +41,4 @@ No VERIFY runs per task or per fix round: the writer checks hook covers each wri
 
 ## Resume
 
-The **Resume** rules in `SKILL.md` apply as written. A resumed session has nothing in flight, so its first `status` call carries no `--running`.
+The **Resume** rules in `SKILL.md` apply as written. A resumed session has nothing in flight, so its first `status --rolling` call carries no `--running`.
