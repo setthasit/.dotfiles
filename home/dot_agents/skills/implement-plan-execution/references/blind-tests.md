@@ -13,10 +13,10 @@ Lines marked `(blind test only)` in the prompts go only into a blind test's own 
 A part that holds a blind test gets this line in its part brief, written before the part's first dispatch. Each blind test gives one `[ID]: [test files]` pair, its test files taken from its plan `Files`:
 
 ```
-Blind tests: [ID]: [test files]; [ID]: [test files]. A failing test case in these files is never a failing check of yours, a stop hook's included. Name it on an `Expected: blind test [ID] - <test>` line under Verification and in your short report, never edit these files unless your Files list them, and finish. A lint, type, or build failure in them, and a failing test anywhere else, still count.
+Blind tests: [ID]: [test files]; [ID]: [test files]. A failing test case in these files is never a failing check of yours, a stop hook's included. Name it on an `Expected: blind test [ID] - <test file>: <test>` line under Verification and in your short report, never edit these files unless your Files list them, and finish. A lint, type, or build failure in them, and a failing test anywhere else, still count. An `Expected:` line naming a file outside these lists is a failing check of yours.
 ```
 
-A batch VERIFY in the part lists those files under Expected failures. At every gate that blocks on a failing check, an `Expected:` line is not one.
+A batch VERIFY in the part lists those files under Expected failures. At every gate that blocks on a failing check, an `Expected:` line is not one, if the test file it names is in the `Blind tests:` list. The coordinator checks, before any judge starts, the test file each `Expected:` line names, in the writer's short report and its full report, against that list. A line naming any other file, or no file, is a failing check of that writer's task, as `references/scoring.md` treats a writer check still failing.
 
 ## Dispatch
 
