@@ -2,18 +2,18 @@
 
 ## Part boundary
 
-The current part's last task is committed and the phase has another part → hand off and end the session. The next session starts from the handoff, the plan, and the code.
+The current part's last task is committed and the phase has another part → hand off and end the session. The next session starts from the handoff, the plan, and the code. In rolling mode tasks close in pass order, so the boundary is the part's last close-out with nothing in flight, whichever task that is.
 
-1. Check: `git status` is clean apart from the plan directory. `git log -1` is the part's last task commit. Each claim in the part's `Ends with:` line maps to a closed task's `Done when`. A claim no closed task delivered → edit the line to what is true now, and name the change in the handoff
+1. Check: `git status` is clean apart from the plan directory. `git log -1` is the part's last task commit (in rolling mode, the last close-out's commit). Each claim in the part's `Ends with:` line maps to a closed task's `Done when`. A claim no closed task delivered → edit the line to what is true now, and name the change in the handoff
 2. Part check: run the part check in `references/part-check.md`. Every task the ledger marks `Surface: part check pending` ends with a `surface - done` entry before the handoff
-3. Verification: the last full-suite VERIFY came after the part's last edit, part check fix rounds included. A fix landed after the part check's VERIFY → one more full-suite VERIFY. Red → stop and ask: the part cannot end green
+3. Verification: the last full-suite VERIFY came after the part's last edit, part check fix rounds included. In rolling mode the part check's full-suite run starts after the last close-out with no writer running. No writer or fix round runs beside it. A fix landed after the part check's VERIFY → one more full-suite VERIFY. Red → stop and ask: the part cannot end green
 4. Ledger: append `## Handoff - part [N.k] done - branch [branch] - [hash] - next: part [N.k+1], task [N]/[first open ID]`. Then one line per `Deviation:` or `## Ruling` from this part that the next part's tasks depend on. Nothing else: the per-task entries already hold the rest
 5. Report ≤8 lines: part done, tasks closed with scores, the part check verdicts, `Unverified:` lines, `## Found` items, and "Next part: start a fresh session and ask to continue the plan"
 6. End the session. No ship review and no PR: the phase is not mergeable until its last part
 
 ## Ship
 
-The last task in a phase's last part is committed, or setup found a phase whose ship was cut off → the phase is a PR, not a pause. Before each run's first dispatch, append `## Ship started - phase [N] - [HEAD hash]` to the ledger. The branch is the one this phase's `## Phase started` names. An earlier run's ship review reached its PR description, and that run's hash differs from HEAD → this run is a rerun: see **Ship rerun**.
+The last task in a phase's last part is committed (in rolling mode, the part's last close-out with nothing in flight), or setup found a phase whose ship was cut off → the phase is a PR, not a pause. Before each run's first dispatch, append `## Ship started - phase [N] - [HEAD hash]` to the ledger. The branch is the one this phase's `## Phase started` names. An earlier run's ship review reached its PR description, and that run's hash differs from HEAD → this run is a rerun: see **Ship rerun**.
 
 ### 1. Dispatch the ship reviewer
 

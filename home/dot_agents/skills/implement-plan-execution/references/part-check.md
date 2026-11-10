@@ -7,7 +7,7 @@ The part check, and the TESTER and DESIGN REVIEW prompts it and the ship use. Wh
 Run at a part boundary, step 2 of `references/ship.md`. The phase's last part has none: the ship review runs the full suite and the ship's Tester covers the surface.
 
 1. Scope:
-   - Suite: writer checks on → every task of the part. Off → none, because each batch had its VERIFY
+   - Suite: writer checks on, or rolling mode → every task of the part. Off, in batch mode → none, because each batch had its VERIFY
    - Surface: every task whose done entry says `Surface: part check pending`
    - Both empty → skip to the next boundary step
 2. Dispatch, in one parallel dispatch:
