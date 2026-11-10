@@ -13,7 +13,7 @@ The current part's last task is committed and the phase has another part → han
 
 ## Ship
 
-The last task in a phase's last part is committed (in rolling mode, the part's last close-out with nothing in flight), or setup found a phase whose ship was cut off → the phase is a PR, not a pause. Under queue close, before `## Ship started`, the last part's cleanup runs first, and once the ship has scored and any `Ship fixes` tasks have closed, the `ship [N]` cleanup, once per phase. Each runs by `references/cleanup.md`, only when its grep prints a line. Before each run's first dispatch, append `## Ship started - phase [N] - [HEAD hash]` to the ledger. The branch is the one this phase's `## Phase started` names. An earlier run's ship review reached its PR description, and that run's hash differs from HEAD → this run is a rerun: see **Ship rerun**.
+The last task in a phase's last part is committed (in rolling mode, the part's last close-out with nothing in flight), or setup found a phase whose ship was cut off → the phase is a PR, not a pause. Under queue close, before `## Ship started`, the last part's cleanup runs first, and the `ship [N]` cleanup runs only on the first return after the phase's first `## Decision - ship [N]`, once that decision's `Ship fixes` tasks have closed. Each runs by `references/cleanup.md`, only when a `Queued:` line for its key is kept. Before each run's first dispatch, append `## Ship started - phase [N] - [HEAD hash]` to the ledger. The branch is the one this phase's `## Phase started` names. An earlier run's ship review reached its PR description, and that run's hash differs from HEAD → this run is a rerun: see **Ship rerun**.
 
 ### 1. Dispatch the ship reviewer
 
@@ -145,7 +145,7 @@ Score: [score]. Decision: [PASS | FIX | BLOCKED]. Deductions: [IDs]
 Queued: ship [N] - ship [N] [finding ID] [level] - [path:line] - [fix]
 ```
 
-A blocker or material finding becomes a fix task in `Ship fixes`, as today. The `ship [N]` cleanup runs at the **Ship** opening, before the next `## Ship started`, so it rides the rerun those fix tasks cause and adds none of its own. No `Ship fixes` task and a `Queued:` line for `ship [N]` → go back to the **Ship** opening now: the cleanup runs, then its rerun.
+A blocker or material finding becomes a fix task in `Ship fixes`, as today. The `ship [N]` cleanup runs at the **Ship** opening, before the next `## Ship started`, so it rides the rerun those fix tasks cause and adds none of its own. No `## Ship started` follows the phase's first `## Decision - ship [N]`, that decision added no `Ship fixes` task, and the ledger holds a `Queued: ship [N] - ` line → go back to the **Ship** opening now: the cleanup runs, then its rerun.
 
 ### Ship rerun
 
