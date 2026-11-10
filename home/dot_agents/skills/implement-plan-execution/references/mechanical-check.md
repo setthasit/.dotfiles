@@ -1,6 +1,6 @@
 # Mechanical Check
 
-When this judge runs: the **Role → agent** table in `SKILL.md`. A rename, a move, or a constant edit has no design to judge and no scenario to trace, so one check replaces the code judges. A Tester or Design review the leaf needs still goes out beside it.
+When this judge runs: the **Role → agent** table in `SKILL.md`. A rename, a move, or a constant edit has no design to judge and no scenario to trace, so one check replaces the code judges. A Tester or Design review the leaf needs still goes out beside it. In task worktrees, [base] is the task's base by **Dispatch** in `references/worktrees.md`, and [tip] its last reported tip.
 
 Verdict `NOT MECHANICAL` → judge the leaf again as a `task` leaf, by the same table. Any fix round goes to a fresh `task` writer, never back to `sonic`.
 
@@ -20,7 +20,8 @@ The full suite runs in VERIFY, beside you or at the end of the part, and reports
 Read task [ID] in [phase file path]: its Files, Change, and Done when lines.
 
 ### The change
-Run `git diff -- [Files paths]`, and `git status` for new files. It is unstaged, and another task's changes may sit in the same tree, so judge only these paths.
+Run `git diff -- [Files paths]`, and `git status` for new files. It is unstaged, and another task's changes may sit in the same tree, so judge only these paths. (shared tree only)
+Run `git diff [base]..[tip] -- [Files paths]` and `git diff --stat [base]..[tip]`. The range holds only this task's commits: a changed path outside Files is a finding. Read a file at the task's state with `git show [tip]:<path>`, and search that state with `git grep -n -e '<old>' [tip]`. This checkout lacks the task's commits: check each `Done when` line only against [tip]'s state, never on this checkout's files (task worktrees only)
 
 ### Judge
 1. `Done when`: every line holds, with the evidence

@@ -4,7 +4,8 @@ Reached when a decision is FIX or BLOCKED. A round runs in order: snapshot, FIX 
 
 ## Snapshot before the edit
 
-Before forwarding findings to the writer, stage the task's `Files` paths that exist: `git add -- <Files paths>`. The index now holds the judged state. Restage before every round, so each re-review sees only its own round's edit.
+Before forwarding findings to the writer, stage the task's `Files` paths that exist: `git add -- <Files paths>`. The index now holds the judged state. Restage before every round, so each re-review sees only its own round's edit. (shared tree only)
+No snapshot: the previous tip is the judged state. Every command this file takes from the Snapshot table comes from **Views** in `references/worktrees.md` instead, or from its **Reopened task** for a reopened task. [base] is the task's base by its **Dispatch**, the new base after a conflict round, and [tip] the writer's last reported tip, or `HEAD` in a command the writer runs (task worktrees only)
 
 | View | Command |
 |---|---|
@@ -13,7 +14,7 @@ Before forwarding findings to the writer, stage the task's `Files` paths that ex
 
 ## FIX FORWARD - writer resume prompt
 
-Resume the writer that made the change by message. Gone → a fresh writer of the same agent, as the paragraph after the prompt says.
+Resume the writer that made the change by message. Gone → a fresh writer of the same agent, as the paragraph after the prompt says. [report directory] is `[plan dir]/reports` in a shared tree, and in task worktrees the reports directory the Writer section of `references/worktrees.md` names.
 
 ```
 ## Fix round [N] - Task [ID]
@@ -34,13 +35,15 @@ Read [resolved shared rubric path]. Mandatory criteria: [verbatim]. Current deci
 - Fix ONLY what the findings name. No adjacent improvements
 - A finding you disagree with: change nothing, state why with evidence. The judge resolves disputes. The writer cannot delete a deduction
 - A finding needing a signature change, a new file, or logic moved between files: say so and stop. It is re-scoped as its own task, not a fix
-- Run only the tests related to the files this round touched before reporting, as the CODE prompt's Rules say. Every long command runs under a time limit. Leave changes unstaged. Do NOT commit, edit the plan, or mention the plan anywhere you write
+- Run only the tests related to the files this round touched before reporting, as the CODE prompt's Rules say. Every long command runs under a time limit. Do NOT edit the plan, or mention the plan anywhere you write
+- Leave changes unstaged. Do NOT commit (shared tree only)
+- Commit this fix as a new commit, as the Writer section of the `implement-plan-execution` skill's `references/worktrees.md` says. Your short report adds `Worktree:` and `Commits:` by its step 8, `Commits:` starting at [base] (task worktrees only)
 
 ### Self-check and proof (writer proof on only)
 Before this round's first edit, read the Self-check and Proof sections of the `implement-plan-execution` skill's `references/writer-proof.md`: Proof asks for runs before the source changes. Before you report, add the self-check on the task's whole diff after this edit, [whole-task command from the Snapshot table], and the `Proof:` lines that section names for this round's change, one per test it adds or extends. Your judge's list: [the SPEC list or the MECHANICAL CHECK Judge list, with its file, by `references/writer-proof.md`]
 
 ### Report
-Write the full report to [plan dir]/reports/[phase]-[ID]-writer-fix-[N].md: each finding with what changed and the evidence, findings not addressed and why, each `Done when` line with the command and output that proves it, and each command run.
+Write the full report to [report directory]/[phase]-[ID]-writer-fix-[N].md: each finding with what changed and the evidence, findings not addressed and why, each `Done when` line with the command and output that proves it, and each command run.
 
 Then return at most 10 lines plus one line per finding:
 - Report: [the file path]
@@ -51,7 +54,8 @@ Then return at most 10 lines plus one line per finding:
 - Proof: one line per shape that file names, outside the cap (writer proof on only)
 ```
 
-Fresh spawn instead of a resume → prepend these blocks of the CODE prompt in `references/subagent-prompts.md`: **Part brief**, **Task block**, **Scenarios served**, **Must not break**, **Do not touch**, and **Acceptance**. Then add: "The change under review is uncommitted in the working tree, on top of the task's commit when a part check round reopened it. Run [whole-task command from the Snapshot table] to see it."
+Fresh spawn instead of a resume → prepend these blocks of the CODE prompt in `references/subagent-prompts.md`: **Part brief**, **Task block**, **Scenarios served**, **Must not break**, **Do not touch**, and **Acceptance**. Then add: "The change under review is uncommitted in the working tree, on top of the task's commit when a part check round reopened it. Run [whole-task command from the Snapshot table] to see it." (shared tree only)
+Fresh spawn instead of a resume → a worktree spawn, by **Fix round** in `references/worktrees.md`: prepend the same blocks, then the CODE prompt's **Task worktree** block with [base] as its base. Then add: "You take over this task. Its change is committed in [base]..[tip]: detach to [tip], not [base]. Run [whole-task command from the Snapshot table] to see it." A reopened task: [base] and [tip] are `git rev-parse HEAD` in your checkout, and the whole task adds `git show <task hash>`, by **Reopened task** (task worktrees only)
 
 ## Who re-reviews
 
@@ -81,7 +85,7 @@ Read [writer fix report path]: each finding ID -> changed or declined, with evid
 Read its `Proof:` lines as claims to check, by the `## Proof` section of the `implement-plan-execution` skill's `references/writer-proof.md`. Never read its `Self-check:` line or its self-check items (writer proof on only)
 
 ### The edit
-`git diff -- [Files paths]` and `git status` show the edit only. [whole-task command from the Snapshot table] shows the whole task, for context. Files this task may touch: [Files line, verbatim from the plan]
+[edit-only command from the Snapshot table] shows the edit only. [whole-task command from the Snapshot table] shows the whole task, for context. Files this task may touch: [Files line, verbatim from the plan]
 
 ### Judge
 1. Each selected finding -> resolved, or remains with evidence. A declined finding keeps its level
@@ -103,7 +107,7 @@ Unverified: [required coverage gaps or none]
 ```
 Read-only investigation. Do not modify anything.
 
-Task [ID] has failed review three times. Each round ended in FIX or BLOCKED. Run `git diff HEAD -- [Files paths]` for the current attempt.
+Task [ID] has failed review three times. Each round ended in FIX or BLOCKED. Run [whole-task command from the Snapshot table] for the current attempt.
 
 Per round 1 to 3, coordinator decision with score, then every judge's findings:
 [verbatim, under round and axis headings]

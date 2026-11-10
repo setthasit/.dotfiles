@@ -2,7 +2,7 @@
 
 When this judge runs: the **Role → agent** table in `SKILL.md`. Spec fidelity comes first: a diff that misses the task fails, however clean its code.
 
-The prompt points the judge at the two lists in `references/review-prompts.md`. Never paraphrase them into the prompt.
+The prompt points the judge at the two lists in `references/review-prompts.md`. Never paraphrase them into the prompt. In task worktrees, [base] is the task's base by **Dispatch** in `references/worktrees.md`, and [tip] its last reported tip.
 
 ## TASK REVIEW prompt
 
@@ -38,7 +38,8 @@ A claim, not proof. Check each line against the diff and the tests. Re-run a cla
 A red line counts only when it meets the `## Proof` section of the `implement-plan-execution` skill's `references/writer-proof.md`. A test the diff adds for new behaviour with no such line, or with `red not captured`, gains nothing from the claim: judge SPEC 2 on its assertions alone (writer proof on only)
 
 ### The change
-Run `git diff -- [Files paths]`, and `git status` for new files. It is unstaged, and another task's changes may sit in the same tree, so review only these paths. Read the tests the diff names to see what they assert. Open a file when the diff cannot answer a question.
+Run `git diff -- [Files paths]`, and `git status` for new files. It is unstaged, and another task's changes may sit in the same tree, so review only these paths. Read the tests the diff names to see what they assert. Open a file when the diff cannot answer a question. (shared tree only)
+Run `git diff [base]..[tip] -- [Files paths]` and `git diff --stat [base]..[tip]`. The range holds only this task's commits: a changed path outside Files is a finding. Read the tests the diff names, and any file the diff cannot answer for, at the task's state with `git show [tip]:<path>`. This checkout lacks the task's commits: re-run a claimed command only against [tip]'s state (`git show [tip]:<path>`, `git grep -n -e '<pattern>' [tip]`), never on this checkout's files (task worktrees only)
 
 ### Judge - spec first, then standards
 Read the `implement-plan-execution` skill's `references/review-prompts.md`. Apply every item of its SPEC list, then every item of its STANDARDS list.
