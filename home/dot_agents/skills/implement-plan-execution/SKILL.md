@@ -19,7 +19,7 @@ This session is the coordinator. It lives longest in the run, so every token it 
 |---|---|
 | Read | plan files; `requirements.md` Goal, Non-goals, Quality bar, Security scope, and Acceptance only; `progress.md` tail; subagent briefs and reports; the two scoring files; package manifests, CI config, `~/.config/ai/writer-checks.allow`, and the repo's `.agents/writer-checks.sh` at setup. Read a skill's reference file with the file-read tool, one file per read, never through a shell command or chained with `cd` or `git` |
 | Edit | plan checkboxes and structural plan edits; `progress.md`; the part brief in the plan directory's `briefs/` |
-| Run | `python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py` `lint` and `status` on the plan directory; `grep '^## Security note'` on the ledger at ship |
+| Run | `python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py` `lint` and `status` on the plan directory; `grep '^## Security note'` on the ledger at ship; `grep '^Queued: '` on the ledger at a cleanup |
 | Spawn, message | dispatch and message subagents; message your lead |
 | Git | `status`, `log`, `diff --stat`, `rev-parse --show-toplevel`, `checkout -b`, `checkout <phase branch>`, `add <explicit files>`, `commit -- <explicit files>` |
 | Lane | the steps of the prompt's `Lane` block, and a `Merge base` message from the lead, when the prompt has them |
@@ -48,13 +48,14 @@ Every dispatch picks its agent and prompt from this table. Prompts named in capi
 | Design review | `uxui-design-review` | beside the part's Tester, when a task in the part changed a web UI or mobile screen. Never for a TUI or CLI | DESIGN REVIEW, `references/part-check.md` |
 | Context brief | `scout` | `Read first` is missing or stale, or the area is unfamiliar | SCOUT |
 | Diagnose | `scout` | the third failed review on one task (step 4) | DIAGNOSE, `references/fix-round.md` |
+| Cleanup | `task` writer, or `uxui-designer` when the list holds a Design review finding, then a `reviewer` judge | queue close: a part's last task closed, or the ship scored, and the queue holds a line | CLEANUP, CLOSED-LIST REVIEW, and SEND-BACK, `references/cleanup.md` |
 | Ship reviewer | `ship-reviewer` | the last task of the phase's last part is committed. Rolling mode: its last close-out, with nothing in flight | SHIP REVIEW, `references/ship.md` |
 | Craft pass | `tester` when the phase touched a surface a human operates, otherwise `ship-reviewer` | once per phase, at ship, beside the ship review | CRAFT, `references/ship.md` |
 | Security review | `security-reviewer` | at ship, beside the ship review, when a leaf touched the security surface, the ledger holds a `## Security note` for this phase, or a `Security:` line or a Mandatory line that asks for a security review maps to the phase | SECURITY REVIEW, `references/ship.md` |
 
 **Security surface**: auth, authorization, crypto, secrets, tenant data, payments, or validation of input that crosses a trust boundary (a request, an upload, a webhook, a message from another service). A guard on a value the repo's own code passes is not one.
 
-Every spawn is fresh per task. A fix round is the one exception: message the writer that made the change, then each judge with a selected finding, by `references/fix-round.md`. One is gone → fresh spawn of the same agent. An agent in a row is missing → `task` runs instead and the setup summary says so.
+Every spawn is fresh per task, with two exceptions. A fix round messages the writer that made the change, then each judge with a selected finding, by `references/fix-round.md`. A cleanup send-back messages the cleanup's writer, then its judge, by `references/cleanup.md`. One is gone → fresh spawn of the same agent. An agent in a row is missing → `task` runs instead and the setup summary says so.
 
 ## Durable state
 
@@ -84,6 +85,8 @@ Unverified: none
 ## Security note - 2/2.3 - oversized header reaches the parser before the size check - `svc/export.go:41`
 ## Ruling - pagination default 20 - plan silent, repo uses 20 elsewhere - cost if wrong: one-line change
 ## Next - 2/2.4
+## Cleanup - part 2.1 - done - c3d4e5f
+Resolved: 2/2.3 S2, 2/2.4 N1
 ## Handoff - part 2.1 done - branch feat/order-export - e4f5a6b - next: part 2.2, task 2/4.1
 ## Ship started - phase 2
 ## Shipped - phase 2 - pushed - f7a8b9c
@@ -167,8 +170,8 @@ Close out only with a PASS decision on the latest reviewed diff and green requir
 
 1. Plan: `- [ ]` → `- [x]` for this task. Read the line back: it shows `- [x] <id>:`
 2. Stage the touched source files by explicit path, never the plan, then `git commit -m "[AI] <imperative summary>" -- <the task's touched paths>` (summary ≤50 chars). The path-scoped `commit -- ` keeps a sibling's fix-round snapshot, staged in the shared index, out of this task's commit. Already committed work with no edits keeps its reviewed hash and gets no empty commit
-3. Ledger: append the `## <phase>/<id> - done - <hash>` entry. The task changed a surface a human operates → the entry adds `Surface: part check pending`, never the writer's word. The part check in `references/part-check.md` records the evidence
-4. Report ≤6 lines: task ID, decision and score, accepted findings, verification, hash, next task. Re-run `plan_check.py status` for the next batch
+3. Ledger: append the `## <phase>/<id> - done - <hash>` entry. Under queue close, it carries one `Queued:` line per minor and nit still open, by `references/cleanup.md`. The task changed a surface a human operates → the entry adds `Surface: part check pending`, never the writer's word. The part check in `references/part-check.md` records the evidence
+4. Report ≤6 lines: task ID, decision and score, accepted or queued findings, verification, hash, next task. Re-run `plan_check.py status` for the next batch
 
 Not a git repo, or the user asked to hold commits → say so. Steps 1 and 3 still happen, with `uncommitted` in place of the hash.
 
