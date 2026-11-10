@@ -5,6 +5,7 @@ import argparse
 import fnmatch
 import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,6 +14,7 @@ from typing import Optional
 PART_LEAF_CAP = 10
 BATCH_CAP = 3
 WRITER_CAP = 10
+GIT_TIMEOUT_SECONDS = 10
 DETAIL_KEYS = ("Serves", "Files", "Blocked by", "Read first", "Change", "Done when")
 
 DASH = r"\s+[—–-]\s+"
@@ -233,7 +235,7 @@ def lint_outline(phase, findings):
         findings.append(Finding(phase.path, 1, "outline has no **Serves** line"))
 
 
-def lint_leaf_fields(phase, leaf, scenarios, findings):
+def lint_leaf_fields(phase, leaf, scenarios, repo_root, findings):
     line = leaf.detail_line
     for key in DETAIL_KEYS:
         if not leaf.fields.get(key):
@@ -251,6 +253,8 @@ def lint_leaf_fields(phase, leaf, scenarios, findings):
     for path in leaf.raw_paths():
         if LINE_SUFFIX.search(path):
             findings.append(Finding(phase.path, line, f"{leaf.id} `Files:` path {path} carries a line number: line pointers go in `Read first:`"))
+        if problem := repo_escape_problem(path, repo_root):
+            findings.append(Finding(phase.path, line, f"{leaf.id} `Files:` path {path} {problem}"))
     serves = PARENTHETICAL.sub("", leaf.fields.get("Serves", ""))
     for scenario in (token.strip() for token in serves.split(",")):
         if not scenario or scenario == "infra":
@@ -312,7 +316,7 @@ def lint_parts(phase, findings):
                 findings.append(Finding(phase.path, leaf.detail_line or leaf.line, f"{leaf.id} is blocked by {blocker} in a later part"))
 
 
-def lint_phase(phase, scenarios, findings):
+def lint_phase(phase, scenarios, repo_root, findings):
     if phase.outline:
         lint_outline(phase, findings)
         return
@@ -331,7 +335,7 @@ def lint_phase(phase, scenarios, findings):
         if leaf.fields is None:
             findings.append(Finding(phase.path, leaf.line, f"{leaf.id} has no `#### {leaf.id}:` details block"))
         else:
-            lint_leaf_fields(phase, leaf, scenarios, findings)
+            lint_leaf_fields(phase, leaf, scenarios, repo_root, findings)
     cycle = find_cycle(phase)
     if cycle:
         findings.append(Finding(phase.path, 1, f"`Blocked by` cycle: {' -> '.join(cycle)}"))
@@ -361,14 +365,14 @@ def lint_detailed_too_early(phases, ledger, findings):
             findings.append(Finding(phase.path, 1, f"detailed before phase {first_open.number} shipped: later phases stay outlines", is_error=False))
 
 
-def lint_phases(plan_dir, phases, ledger):
+def lint_phases(plan_dir, phases, ledger, repo_root):
     scenarios = read_scenarios(plan_dir)
     findings = []
     if scenarios is None:
         findings.append(Finding(plan_dir / "requirements.md", 0, "missing: `Serves` IDs not checked", is_error=False))
     numbers = {phase.number for phase in phases}
     for phase in phases:
-        lint_phase(phase, scenarios, findings)
+        lint_phase(phase, scenarios, repo_root, findings)
         lint_depends_on(phase, numbers, findings)
     lint_detailed_too_early(phases, ledger, findings)
     return findings
@@ -408,6 +412,39 @@ def literal_directory(path):
     return os.path.dirname(GLOB_CHARACTER.split(path)[0]) or "."
 
 
+def find_repo_root(plan_dir):
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(plan_dir), "rev-parse", "--show-toplevel"],
+            capture_output=True, text=True, timeout=GIT_TIMEOUT_SECONDS,
+        )
+    except FileNotFoundError:
+        return None
+    except subprocess.TimeoutExpired as error:
+        raise ValueError(f"git took over {GIT_TIMEOUT_SECONDS}s to find the repo of {plan_dir}") from error
+    if result.returncode != 0:
+        return None
+    return Path(result.stdout.strip()).resolve()
+
+
+def is_written_outside_repo(path):
+    return os.path.isabs(path) or path.startswith("~") or path.split(os.sep)[0] == os.pardir
+
+
+def repo_escape_problem(path, repo_root):
+    path = LINE_SUFFIX.sub("", path)
+    target = os.path.normpath(literal_directory(path) if is_glob(path) else path)
+    if is_written_outside_repo(target):
+        return "leaves the repo: write it repo-relative"
+    if repo_root is not None and not (repo_root / target).resolve().is_relative_to(repo_root):
+        return "resolves outside the repo through a symlink"
+    return None
+
+
+def leaves_repo(leaf, repo_root):
+    return any(repo_escape_problem(path, repo_root) for path in leaf.raw_paths())
+
+
 def is_inside(path, directory):
     return directory == "." or path == directory or path.startswith(f"{directory}/")
 
@@ -445,12 +482,14 @@ def running_leaves(phase, running_ids):
     return [open_leaves[leaf_id] for leaf_id in running_ids]
 
 
-def ready_leaves(phase, part_id, running_ids):
+def ready_leaves(phase, part_id, running_ids, repo_root):
     leaves = phase.part_leaves(part_id) if part_id else list(phase.leaves.values())
     ready = []
     for leaf in leaves:
+        if leaf.done or leaf.id in running_ids or leaves_repo(leaf, repo_root):
+            continue
         blockers = [phase.leaves.get(blocker) for blocker in leaf.blockers()]
-        if not leaf.done and leaf.id not in running_ids and all(blocker and blocker.done for blocker in blockers):
+        if all(blocker and blocker.done for blocker in blockers):
             ready.append(leaf)
     return ready
 
@@ -462,8 +501,8 @@ def free_slots(running, writer_cap):
     return writer_cap - len(running)
 
 
-def pick_batch(phase, part_id, running, writer_cap):
-    ready = ready_leaves(phase, part_id, {leaf.id for leaf in running})
+def pick_batch(phase, part_id, running, writer_cap, repo_root):
+    ready = ready_leaves(phase, part_id, {leaf.id for leaf in running}, repo_root)
     slots = free_slots(running, writer_cap)
     batch = []
     claimed = set().union(*(leaf.paths() for leaf in running))
@@ -529,7 +568,7 @@ def attention_items(phase, ledger, lint_errors):
     return items
 
 
-def run_part_lines(phase, ledger, running, writer_cap):
+def run_part_lines(phase, ledger, running, writer_cap, repo_root):
     lines = []
     branch = ledger.branches.get(phase.number)
     lines.append(f"branch: {branch}" if branch else "branch: none yet: create it and append `## Phase started`")
@@ -540,7 +579,7 @@ def run_part_lines(phase, ledger, running, writer_cap):
         done = sum(leaf.done for leaf in part_leaves)
         label = part.id if part else "whole phase"
         lines.append(f"part: {label}  {done}/{len(part_leaves)}  ends after {part_leaves[-1].id}, then {'ship' if is_last else 'handoff'}")
-    ready, batch = pick_batch(phase, part.id if part else None, running, writer_cap)
+    ready, batch = pick_batch(phase, part.id if part else None, running, writer_cap, repo_root)
     if not phase.leaves:
         lines.append("ready: none: the phase has no leaf tasks")
     else:
@@ -553,7 +592,8 @@ def run_part_lines(phase, ledger, running, writer_cap):
 def status(plan_dir, only=None, running_ids=(), rolling=False):
     phases = load_phases(plan_dir)
     ledger = read_ledger(plan_dir)
-    lint_errors = sum(finding.is_error for finding in lint_phases(plan_dir, phases, ledger))
+    repo_root = find_repo_root(plan_dir)
+    lint_errors = sum(finding.is_error for finding in lint_phases(plan_dir, phases, ledger, repo_root))
     if only is not None and only not in {phase.number for phase in phases}:
         raise ValueError(f"no phase {only}")
     lines = [phase_summary(phase, ledger) for phase in phases]
@@ -571,7 +611,7 @@ def status(plan_dir, only=None, running_ids=(), rolling=False):
     lines.append(f"state: {state}")
     if state == "run-part":
         writer_cap = WRITER_CAP if rolling else BATCH_CAP
-        lines.extend(run_part_lines(phase, ledger, running, writer_cap))
+        lines.extend(run_part_lines(phase, ledger, running, writer_cap, repo_root))
     elif state == "ship-resume":
         lines.append(f"branch: {ledger.branches.get(phase.number)}")
     items = attention_items(phase, ledger, lint_errors)
@@ -600,7 +640,7 @@ def main(argv):
     try:
         if args.command == "lint":
             phases = load_phases(args.plan_dir)
-            findings = lint_phases(args.plan_dir, phases, read_ledger(args.plan_dir))
+            findings = lint_phases(args.plan_dir, phases, read_ledger(args.plan_dir), find_repo_root(args.plan_dir))
             for finding in findings:
                 print(finding)
             errors = sum(finding.is_error for finding in findings)

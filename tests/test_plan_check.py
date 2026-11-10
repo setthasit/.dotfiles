@@ -1,10 +1,24 @@
+import importlib.util
+import io
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "home/dot_agents/skills/implementation-plan-creator/scripts/executable_plan_check.py"
+
+
+def load_plan_check():
+    spec = importlib.util.spec_from_file_location("plan_check", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+PLAN_CHECK = load_plan_check()
 
 REQUIREMENTS = """\
 ## Requirements — specify now
@@ -65,10 +79,13 @@ def phase_text(leaves, parts=None, number=1):
 
 
 class PlanCheckTest(unittest.TestCase):
-    def plan(self, files):
+    def temp_dir(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        plan_dir = Path(tmp.name)
+        return Path(tmp.name)
+
+    def plan(self, files, plan_dir=None):
+        plan_dir = plan_dir or self.temp_dir()
         files = {"requirements.md": REQUIREMENTS, **files}
         for name, text in files.items():
             if text is not None:
@@ -129,6 +146,17 @@ class LintTest(PlanCheckTest):
 
     def test_files_with_line_number_fails(self):
         self.assert_lint_error({"plan.md": phase_text([leaf("1.1", files="modify `src/a.py:10`")])}, "carries a line number")
+
+    def test_files_path_outside_the_repo_fails(self):
+        for path in ("/etc/hosts", "~/x", "../x", "a/../../x", "../*.py", "~/notes/*.md"):
+            with self.subTest(path=path):
+                expected = f"1.1 `Files:` path {path} leaves the repo: write it repo-relative"
+                self.assert_lint_error({"plan.md": phase_text([leaf("1.1", files=f"modify `{path}`")])}, expected)
+
+    def test_files_path_that_stays_in_the_repo_passes(self):
+        for path in ("src/../lib/a.py", "./src/a.py", "src/*.py", "app/[id]/*.tsx", ".", "src/a~.py"):
+            with self.subTest(path=path):
+                self.assertEqual(self.run_script("lint", self.plan({"plan.md": phase_text([leaf("1.1", files=f"modify `{path}`")])})), (0, "clean\n"))
 
     def test_unknown_scenario_fails(self):
         self.assert_lint_error({"plan.md": phase_text([leaf("1.1", serves="R2.S1")])}, "R2.S1, absent from requirements.md")
@@ -373,6 +401,67 @@ class StatusTest(PlanCheckTest):
         output = self.status_output({"plan.md": phase_text([leaf("1.1", blocked_by="9.9"), leaf("1.2")])})
         self.assertIn("lint: 1 error(s)", output)
         self.assertIn("ready: 1.2", output)
+
+
+class RepoBoundaryTest(PlanCheckTest):
+    def repo_plan(self, files):
+        root = self.temp_dir()
+        repo, outside = root / "repo", root / "outside"
+        (repo / "src").mkdir(parents=True)
+        outside.mkdir()
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        (repo / "out").symlink_to(outside, target_is_directory=True)
+        (repo / "inner").symlink_to(repo / "src", target_is_directory=True)
+        plan_dir = repo / ".plans/feature"
+        plan_dir.mkdir(parents=True)
+        return self.plan(files, plan_dir)
+
+    def test_files_path_through_a_symlink_out_fails(self):
+        for path in ("out", "out/a.py", "out/*.py"):
+            with self.subTest(path=path):
+                code, output = self.run_script("lint", self.repo_plan({"plan.md": phase_text([leaf("1.1", files=f"modify `{path}`")])}))
+                self.assertEqual(code, 1, output)
+                self.assertIn(f"1.1 `Files:` path {path} resolves outside the repo through a symlink", output)
+
+    def test_files_path_through_a_symlink_inside_the_repo_passes(self):
+        for path in ("inner/a.py", "src/*.py", "new/a.py"):
+            with self.subTest(path=path):
+                plan_dir = self.repo_plan({"plan.md": phase_text([leaf("1.1", files=f"modify `{path}`")])})
+                self.assertEqual(self.run_script("lint", plan_dir), (0, "clean\n"))
+
+    def test_leaf_with_a_path_outside_the_repo_is_never_batched(self):
+        leaves = [leaf("1.1", files="modify `~/x`"), leaf("1.2", files="modify `out/a.py`"), leaf("1.3"), leaf("1.4", blocked_by="1.1")]
+        plan_dir = self.repo_plan({"plan.md": phase_text(leaves)})
+        cases = (
+            ((), "1.3", "1.3"),
+            (("--rolling",), "1.3", "1.3"),
+            (("--rolling", "--running", "1.3"), "none: open tasks are running or wait on blockers that are not done", "none"),
+        )
+        for extra, ready, batch in cases:
+            with self.subTest(extra=extra):
+                code, output = self.run_script("status", plan_dir, *extra)
+                self.assertEqual(code, 0, output)
+                self.assertIn(f"ready: {ready}\n", output)
+                self.assertIn(f"batch: {batch}\n", output)
+                self.assertIn("attention:\n  - lint: 2 error(s)", output)
+
+    def lint_with_failing_git(self, plan_dir, error):
+        output = io.StringIO()
+        with mock.patch.object(PLAN_CHECK.subprocess, "run", side_effect=error), redirect_stdout(output), redirect_stderr(output):
+            code = PLAN_CHECK.main(["plan_check", "lint", str(plan_dir)])
+        return code, output.getvalue()
+
+    def test_git_timeout_exits_2(self):
+        plan_dir = self.plan({"plan.md": phase_text([leaf("1.1")])})
+        code, output = self.lint_with_failing_git(plan_dir, subprocess.TimeoutExpired(["git"], 10))
+        self.assertEqual(code, 2, output)
+        self.assertIn(f"error: git took over 10s to find the repo of {plan_dir}", output)
+
+    def test_missing_git_still_runs_the_lexical_checks(self):
+        plan_dir = self.plan({"plan.md": phase_text([leaf("1.1", files="modify `~/x`")])})
+        code, output = self.lint_with_failing_git(plan_dir, FileNotFoundError("git"))
+        self.assertEqual(code, 1, output)
+        self.assertIn("1.1 `Files:` path ~/x leaves the repo: write it repo-relative", output)
 
 
 class DependsOnTest(PlanCheckTest):
