@@ -359,6 +359,79 @@ class StatusTest(PlanCheckTest):
         self.assertIn("ready: none: open tasks are running or wait on blockers that are not done\n", output)
         self.assertIn("batch: none\n", output)
 
+    def chain_of(self, leaf_ids, files="modify `src/chain.py`"):
+        blockers = ["none", *leaf_ids[:-1]]
+        return [leaf(leaf_id, blocked_by=blocker, files=files) for leaf_id, blocker in zip(leaf_ids, blockers)]
+
+    def chain_status(self, text, *extra):
+        code, output = self.run_script("status", self.plan({"plan.md": text}), "--rolling", "--chains", *extra)
+        self.assertEqual(code, 0, output)
+        return output
+
+    def test_chain_of_same_file_tasks_is_printed(self):
+        output = self.chain_status(phase_text([leaf("1.1"), *self.chain_of(["2.1", "2.2", "2.3"])]))
+        self.assertIn("ready: 1.1 2.1\n", output)
+        self.assertTrue(output.endswith("batch: 1.1 2.1\nchain: 2.1 2.2 2.3\n"), output)
+
+    def test_chain_stops_at_three(self):
+        output = self.chain_status(phase_text(self.chain_of(["2.1", "2.2", "2.3", "2.4"])))
+        self.assertTrue(output.endswith("batch: 2.1\nchain: 2.1 2.2 2.3\n"), output)
+
+    def test_task_with_two_blockers_is_not_chained(self):
+        leaves = [leaf("1.1"), *self.chain_of(["2.1", "2.2"])]
+        leaves[2]["blocked_by"] = "2.1, 1.1"
+        output = self.chain_status(phase_text(leaves))
+        self.assertIn("batch: 1.1 2.1\n", output)
+        self.assertNotIn("chain:", output)
+
+    def test_task_with_other_files_is_not_chained(self):
+        for files in ("modify `src/chain.py`, `src/other.py`", "modify `src/other.py`"):
+            with self.subTest(files=files):
+                leaves = self.chain_of(["2.1", "2.2"])
+                leaves[1]["files"] = files
+                output = self.chain_status(phase_text(leaves))
+                self.assertIn("batch: 2.1\n", output)
+                self.assertNotIn("chain:", output)
+
+    def test_chain_leaves_take_free_slots(self):
+        running = "2.1,2.2,2.3"
+        cases = (
+            (7, "batch: 1.1 2.4 2.5 2.6 2.7\nchain: 1.1 1.2 1.3\n"),
+            (8, "batch: 1.1 2.4 2.5 2.6 2.7 2.8\nchain: 1.1 1.2\n"),
+            (9, "batch: 1.1 2.4 2.5 2.6 2.7 2.8 2.9\n"),
+        )
+        for disjoint_count, expected in cases:
+            with self.subTest(disjoint_count=disjoint_count):
+                disjoint = [leaf(f"2.{n}") for n in range(1, disjoint_count + 1)]
+                output = self.chain_status(phase_text([*self.chain_of(["1.1", "1.2", "1.3"]), *disjoint]), "--running", running)
+                self.assertIn(expected, output)
+                self.assertEqual(output.count("chain:"), expected.count("chain:"), output)
+
+    def test_chains_needs_rolling(self):
+        plan_dir = self.plan({"plan.md": phase_text(self.chain_of(["2.1", "2.2"]))})
+        for extra in ((), ("--running", "2.1")):
+            with self.subTest(extra=extra):
+                code, output = self.run_script("status", plan_dir, "--chains", *extra)
+                self.assertEqual(code, 2, output)
+                self.assertIn("--chains needs --rolling", output)
+
+    def test_status_without_chains_prints_no_chain_line(self):
+        plan_dir = self.plan({"plan.md": phase_text([leaf("1.1"), *self.chain_of(["2.1", "2.2", "2.3"])])})
+        _, with_chains = self.run_script("status", plan_dir, "--rolling", "--chains")
+        for extra in ((), ("--rolling",), ("--running", "1.1"), ("--rolling", "--running", "1.1")):
+            with self.subTest(extra=extra):
+                code, output = self.run_script("status", plan_dir, *extra)
+                self.assertEqual(code, 0, output)
+                self.assertNotIn("chain:", output)
+        _, without_chains = self.run_script("status", plan_dir, "--rolling")
+        self.assertEqual(with_chains, without_chains + "chain: 2.1 2.2 2.3\n")
+
+    def test_running_chain_leaves_hold_their_paths(self):
+        leaves = [*self.chain_of(["1.1", "1.2"]), leaf("1.3", files="modify `src/chain.py`"), leaf("1.4")]
+        output = self.chain_status(phase_text(leaves), "--running", "1.1,1.2")
+        self.assertIn("ready: 1.3 1.4\n", output)
+        self.assertTrue(output.endswith("batch: 1.4\n"), output)
+
     def test_finished_part_moves_on_and_asks_for_part_review(self):
         text = phase_text([leaf("1.1", done=True), leaf("2.1")], parts=[("a", 1), ("b", 1)])
         output = self.status_output({"plan.md": text, "progress.md": self.BRANCH + "## 1/1.1 — done — abc1234\n"})

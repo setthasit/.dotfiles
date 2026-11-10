@@ -14,6 +14,7 @@ from typing import Optional
 PART_LEAF_CAP = 10
 BATCH_CAP = 3
 WRITER_CAP = 10
+CHAIN_CAP = 3
 GIT_TIMEOUT_SECONDS = 10
 DETAIL_KEYS = ("Serves", "Files", "Blocked by", "Read first", "Change", "Done when")
 
@@ -673,6 +674,34 @@ def pick_batch(phase, part_id, running, writer_cap, repo_root):
     return ready, batch
 
 
+def next_chain_link(part_leaves, previous, taken, repo_root):
+    for leaf in part_leaves:
+        if leaf.done or leaf.id in taken or leaves_repo(leaf, repo_root):
+            continue
+        if set(leaf.blockers()) == {previous.id} and leaf.paths() == previous.paths():
+            return leaf
+    return None
+
+
+def pick_chains(part_leaves, running, batch, slots_left, repo_root):
+    taken = {leaf.id for leaf in running} | {leaf.id for leaf in batch}
+    chains = []
+    for head in batch:
+        if not head.paths():
+            continue
+        chain = [head]
+        while len(chain) < CHAIN_CAP and slots_left > 0:
+            link = next_chain_link(part_leaves, chain[-1], taken, repo_root)
+            if link is None:
+                break
+            chain.append(link)
+            taken.add(link.id)
+            slots_left -= 1
+        if len(chain) > 1:
+            chains.append(chain)
+    return chains
+
+
 def current_part(phase):
     for part in phase.parts:
         if any(not leaf.done for leaf in phase.part_leaves(part.id)):
@@ -727,7 +756,7 @@ def nothing_ready_reason(part_leaves, running, repo_root):
     return "none: open tasks wait on blockers that are not done"
 
 
-def run_part_lines(phase, ledger, running, writer_cap, repo_root):
+def run_part_lines(phase, ledger, running, writer_cap, repo_root, show_chains=False):
     lines = []
     branch = ledger.branches.get(phase.number)
     lines.append(f"branch: {branch}" if branch else "branch: none yet: create it and append `## Phase started`")
@@ -744,10 +773,14 @@ def run_part_lines(phase, ledger, running, writer_cap, repo_root):
     else:
         lines.append("ready: " + (" ".join(leaf.id for leaf in ready) or nothing_ready_reason(part_leaves, running, repo_root)))
     lines.append("batch: " + (" ".join(leaf.id for leaf in batch) or "none"))
+    if show_chains:
+        slots_left = free_slots(running, writer_cap) - len(batch)
+        for chain in pick_chains(part_leaves, running, batch, slots_left, repo_root):
+            lines.append("chain: " + " ".join(leaf.id for leaf in chain))
     return lines
 
 
-def status(plan_dir, only=None, running_ids=(), rolling=False):
+def status(plan_dir, only=None, running_ids=(), rolling=False, show_chains=False):
     phases = load_phases(plan_dir)
     ledger = read_ledger(plan_dir)
     repo_root = find_repo_root(plan_dir)
@@ -769,7 +802,7 @@ def status(plan_dir, only=None, running_ids=(), rolling=False):
     lines.append(f"state: {state}")
     if state == "run-part":
         writer_cap = WRITER_CAP if rolling else BATCH_CAP
-        lines.extend(run_part_lines(phase, ledger, running, writer_cap, repo_root))
+        lines.extend(run_part_lines(phase, ledger, running, writer_cap, repo_root, show_chains))
     elif state == "ship-resume":
         lines.append(f"branch: {ledger.branches.get(phase.number)}")
     items = attention_items(phase, ledger, lint_errors)
@@ -792,9 +825,12 @@ def main(argv):
     parser.add_argument("--phase", type=int, help="status: report this phase instead of the first open one")
     parser.add_argument("--running", type=leaf_id_list, default=[], help="status: comma-separated IDs of tasks in flight: writing, under review, or in a fix round, as in 2.1,2.3")
     parser.add_argument("--rolling", action="store_true", help=f"status: allow up to {WRITER_CAP} writers at once instead of a batch of {BATCH_CAP}")
+    parser.add_argument("--chains", action="store_true", help=f"status, with --rolling: after the batch line, print a `chain:` line for each batch task that heads a chain of up to {CHAIN_CAP} same-file tasks; a chain's tasks go to one writer, and each counts as a task in flight in --running")
     args = parser.parse_args(argv[1:])
     if (args.command == "overlap") != (len(args.phases) == 2):
         parser.error("overlap takes two phase numbers, and only overlap takes them")
+    if args.chains and not args.rolling:
+        parser.error("--chains needs --rolling")
     try:
         if args.command == "lint":
             phases = load_phases(args.plan_dir)
@@ -808,7 +844,7 @@ def main(argv):
             lines = overlap_lines(args.plan_dir, *args.phases)
             print("\n".join(lines) or "overlap: none")
             return 1 if lines else 0
-        print("\n".join(status(args.plan_dir, args.phase, args.running, args.rolling)))
+        print("\n".join(status(args.plan_dir, args.phase, args.running, args.rolling, args.chains)))
         return 0
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
