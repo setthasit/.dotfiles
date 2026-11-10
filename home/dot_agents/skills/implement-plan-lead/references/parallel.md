@@ -97,7 +97,7 @@ Step 7 done → **Bring back**.
 
 **Stop the run** → message each running coordinator to finish its current commit and report. Keep every worktree, and name each lane with its branch, and each task worktree with its path and task, in the final report.
 
-After an interruption, `git worktree list` names the lanes and any task worktrees, and `.claude/` in `git status` is those worktrees. A lane is only a worktree whose `<worktree plan dir>` holds `plan.md` or a `phase-*.md`, because a task worktree's copy holds only `reports/` and `scripts/`. Every other worktree is left to the next coordinator's setup, never brought back or removed, and named in the final report. For each lane with no running coordinator:
+After an interruption, `git worktree list` names the lanes and any task worktrees. Never read a folded `?? .claude/` line: each line `git status --short --untracked-files=all -- .claude/` prints must be `?? .claude/worktrees/<name>/` for a path `git worktree list` names, and any other entry, tracked or not → **Stop the run**, naming it. A lane is only a worktree whose `<worktree plan dir>` holds `plan.md` or a `phase-*.md`, because a task worktree's copy holds only `reports/` and `scripts/`. Every other worktree is left to the next coordinator's setup, never brought back or removed, and named in the final report. For each lane with no running coordinator:
 
 | `git -C <worktree> status --short` | Action |
 |---|---|
