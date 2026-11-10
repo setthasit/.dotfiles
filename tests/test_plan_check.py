@@ -1,6 +1,7 @@
 import importlib.util
 import io
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,7 +14,9 @@ SCRIPT = Path(__file__).resolve().parents[1] / "home/dot_agents/skills/implement
 
 
 def load_plan_check():
-    spec = importlib.util.spec_from_file_location("plan_check", SCRIPT)
+    if str(SCRIPT.parent) not in sys.path:
+        sys.path.insert(0, str(SCRIPT.parent))
+    spec =importlib.util.spec_from_file_location("plan_check", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -883,6 +886,14 @@ class OverlapTest(PlanCheckTest):
         code, output = self.run_script("overlap", self.phases("modify `a`", "modify `b`"), "1")
         self.assertEqual(code, 2, output)
 
+    def test_overlap_still_needs_two_phase_numbers(self):
+        plan_dir = self.phases("modify `a`", "modify `b`")
+        for arguments in (("1",), ("1", "x"), ("start:writer:1/1.1", "end:writer:1/1.1")):
+            with self.subTest(arguments=arguments):
+                code, output = self.run_script("overlap", plan_dir, *arguments)
+                self.assertEqual(code, 2, output)
+                self.assertIn("overlap takes two phase numbers, and only overlap takes them", output)
+
 
 class ShapeTest(PlanCheckTest):
     SERIAL_WARNING = (
@@ -989,6 +1000,202 @@ class ShapeTest(PlanCheckTest):
                 code, output = self.run_script("shape", plan_dir, *extra)
                 self.assertEqual(code, 2, output)
                 self.assertIn("shape takes no --running, --rolling, --chains, or --cap", output)
+
+
+class MarkTest(PlanCheckTest):
+    def two_phase_plan(self):
+        return self.plan({"phase-1-a.md": phase_text([leaf("1.1")]), "phase-2-b.md": phase_text([leaf("1.1")], number=2)})
+
+    def test_mark_appends_one_line_per_event_to_the_phase_log(self):
+        plan_dir = self.two_phase_plan()
+        code, output = self.run_script("mark", plan_dir, "start:writer:2/1.2", "start:other:2/part", "end:writer:2/1.1")
+        self.assertEqual(code, 0, output)
+        printed = re.fullmatch(r"marked 3 at (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)\n", output)
+        self.assertIsNotNone(printed, output)
+        stamp = printed[1]
+        expected = f"{stamp} end writer 2/1.1\n{stamp} start writer 2/1.2\n{stamp} start other 2/part\n"
+        self.assertEqual((plan_dir / "times-phase-2.log").read_text(encoding="utf-8"), expected)
+        self.assertEqual([path.name for path in plan_dir.glob("times-phase-*.log")], ["times-phase-2.log"])
+
+    def test_mark_refusals_exit_2_and_write_nothing(self):
+        flag_error = "mark takes no --phase, --running, --rolling, --chains, or --cap"
+        cases = {
+            "no event": ((), "mark takes 1 to 40 events, got 0"),
+            "a malformed event": (("start:writer",), "is not of the shape"),
+            "phase 9": (("start:writer:9/1.1",), "which the plan does not have"),
+            "a symlinked log": (("start:writer:1/1.1",), "is a symlink or not a regular file"),
+            "--phase 1": (("start:writer:1/1.1", "--phase", "1"), flag_error),
+            "--rolling": (("start:writer:1/1.1", "--rolling"), flag_error),
+            "--cap 2": (("start:writer:1/1.1", "--cap", "2"), flag_error),
+        }
+        for name, (arguments, expected) in cases.items():
+            with self.subTest(name):
+                plan_dir = self.two_phase_plan()
+                target = self.temp_dir() / "target.txt"
+                target.write_text("unchanged\n", encoding="utf-8")
+                if name == "a symlinked log":
+                    (plan_dir / "times-phase-1.log").symlink_to(target)
+                code, output = self.run_script("mark", plan_dir, *arguments)
+                self.assertEqual(code, 2, output)
+                self.assertIn(expected, output)
+                self.assertEqual(target.read_text(encoding="utf-8"), "unchanged\n")
+                written_logs = [path for path in plan_dir.glob("times-phase-*.log") if not path.is_symlink()]
+                self.assertEqual(written_logs, [])
+
+
+class NumbersTest(PlanCheckTest):
+    OLD_LEDGER = """\
+## Phase started — phase 1 — branch feat/x
+## Decision — 1/1.1
+Score: 100. Decision: PASS. Deductions: none
+## 1/1.1 — done — abc1234
+## Decision — 1/1.2
+Score: 94. Decision: FIX. Deductions: Standards S1 minor -3
+## Decision — 1/1.2 fix round 1
+Score: 97. Decision: PASS. Deductions: Spec F1 minor -3
+Accepted as-is: F1, minor, limited impact
+## 1/1.2 — done — def5678
+## Ship review — phase 1
+VERDICT: NOT READY
+Findings: B1, blocker, `src/a.py:3` - unchecked input -> validate it; M1, minor, `src/b.py:4` - stale name -> rename it
+## Ship review — phase 1
+VERDICT: READY
+Findings: none
+## Decision — phase 1 ship
+Accepted as-is: M1, minor, costs a send-back
+## Shipped — phase 1 — pushed — fed4321
+## Phase started — phase 2 — branch feat/y
+## 2/1.1 — done — aaa1111
+"""
+
+    def numbers_output(self, plan_dir, *extra):
+        code, output = self.run_script("numbers", plan_dir, *extra)
+        self.assertEqual(code, 0, output)
+        return output
+
+    def two_phase_files(self, second_leaves=None):
+        return {
+            "phase-1-a.md": phase_text([leaf("1.1", done=True), leaf("1.2", done=True)]),
+            "phase-2-b.md": phase_text(second_leaves or [leaf("1.1", done=True)], number=2),
+        }
+
+    def test_numbers_prints_counts_and_no_times_for_an_old_ledger(self):
+        files = {**self.two_phase_files(), "phase-3-c.md": OUTLINE.format(n=3), "progress.md": self.OLD_LEDGER}
+        expected = (
+            "phase 1  phase-1-a.md  shipped  2/2\n"
+            "  closed tasks: 2\n"
+            "  active wall-clock per closed task: n/a: no times recorded\n"
+            "  idle gaps: n/a: no times recorded\n"
+            "  writers at once: n/a: no times recorded; widest disjoint wave 2\n"
+            "  first review passed: 1 of 2 (50%)\n"
+            "  fix rounds per closed task: 0.50 (1 rounds)\n"
+            "  ship review findings: 2 in 2 reviews\n"
+            "  findings left open: 2\n"
+            "  cleanups per part or ship: none recorded\n"
+            "phase 2  phase-2-b.md  complete, not shipped  1/1\n"
+            "  closed tasks: 1\n"
+            "  active wall-clock per closed task: n/a: no times recorded\n"
+            "  idle gaps: n/a: no times recorded\n"
+            "  writers at once: n/a: no times recorded; widest disjoint wave 1\n"
+            "  first review passed: 0 of 1 (0%)\n"
+            "  fix rounds per closed task: 0.00 (0 rounds)\n"
+            "  ship review findings: none recorded\n"
+            "  findings left open: 0\n"
+            "  cleanups per part or ship: none recorded\n"
+            "phase 3  phase-3-c.md  outline\n"
+        )
+        self.assertEqual(self.numbers_output(self.plan(files)), expected)
+
+    def test_numbers_prints_time_lines_from_marks(self):
+        ledger = "## 1/1.1 - done - abc1234\n## 1/1.2 - done - def5678\n"
+        plan_dir = self.plan({**self.two_phase_files([leaf("1.1")]), "progress.md": ledger})
+        first_log = (
+            "2026-01-01T10:00:00Z start other 1/setup\n"
+            "2026-01-01T10:02:00Z end other 1/setup\n"
+            "2026-01-01T10:02:00Z start writer 1/1.1\n"
+            "2026-01-01T10:02:00Z start writer 1/1.2\n"
+            "2026-01-01T10:12:00Z end writer 1/1.1\n"
+            "2026-01-01T10:22:00Z end writer 1/1.2\n"
+            "2026-01-01T10:25:00Z start other 1/ship\n"
+            "2026-01-01T10:35:00Z end other 1/ship\n"
+            "2026-01-01T10:55:00Z start other 1/cleanup\n"
+            "2026-01-01T11:00:00Z end other 1/cleanup\n"
+            "2026-01-01T11:00:00Z start writer 1/1.3\n"
+            "not a mark\n"
+        )
+        (plan_dir / "times-phase-1.log").write_text(first_log, encoding="utf-8")
+        (plan_dir / "times-phase-2.log").write_text(
+            "2026-01-02T10:00:00Z start other 2/setup\n2026-01-02T10:05:00Z end other 2/setup\n", encoding="utf-8"
+        )
+        expected = (
+            "  closed tasks: 2\n"
+            "  active wall-clock per closed task: 18.5 min (37.0 min in all)\n"
+            "  idle gaps: 1 of 2 to 15 min (3.0 min), 1 over 15 min (20.0 min)\n"
+            "  writers at once: 1.50; widest disjoint wave 2\n"
+            "  first review passed: 0 of 2 (0%)\n"
+            "  fix rounds per closed task: 0.00 (0 rounds)\n"
+            "  ship review findings: none recorded\n"
+            "  findings left open: 0\n"
+            "  cleanups per part or ship: none recorded\n"
+            "  marks skipped: 2\n"
+            "phase 2  phase-2-b.md  open  0/1\n"
+            "  closed tasks: 0\n"
+            "  active wall-clock per closed task: n/a: no closed task (5.0 min in all)\n"
+            "  idle gaps: 0 of 2 to 15 min (0.0 min), 0 over 15 min (0.0 min)\n"
+            "  writers at once: n/a: no writer marks; widest disjoint wave 1\n"
+            "  first review passed: n/a: no closed task\n"
+            "  fix rounds per closed task: n/a: no closed task (0 rounds)\n"
+        )
+        self.assertIn(expected, self.numbers_output(plan_dir))
+
+    def test_numbers_reads_a_lane_ledger_and_cleanup_entries(self):
+        lane_ledger = """\
+## Phase started — phase 2 — branch feat/y
+## 2/1.1 — done — aaa1111
+Queued: part 2.1 - 2/1.1 S1 nit - src/a.py:2 - rename the flag
+Queued: ship 2 - ship 2 M1 minor - src/b.py:5 - name the limit
+## Cleanup — part 2.1 — send-back
+## Cleanup review — part 2.1 — send-back
+## Cleanup — part 2.1 — done — bbb2222
+Resolved: 2/1.1 S1
+Left open: none
+"""
+        plan_dir = self.plan({**self.two_phase_files(), "progress.md": "## 1/1.1 - done - abc1234\n", "progress-phase-2.md": lane_ledger})
+        output = self.numbers_output(plan_dir)
+        self.assertIn("phase 1  phase-1-a.md  complete, not shipped  2/2\n  closed tasks: 1\n", output)
+        expected = (
+            "phase 2  phase-2-b.md  complete, not shipped  1/1\n"
+            "  closed tasks: 1\n"
+            "  active wall-clock per closed task: n/a: no times recorded\n"
+            "  idle gaps: n/a: no times recorded\n"
+            "  writers at once: n/a: no times recorded; widest disjoint wave 1\n"
+            "  first review passed: 0 of 1 (0%)\n"
+            "  fix rounds per closed task: 0.00 (0 rounds)\n"
+            "  ship review findings: none recorded\n"
+            "  findings left open: 1\n"
+            "  cleanups per part or ship: at most 1, send-backs at most 1\n"
+        )
+        self.assertTrue(output.endswith(expected), output)
+
+    def test_numbers_phase_flag_prints_one_phase_and_refuses_an_unknown_one(self):
+        plan_dir = self.plan({**self.two_phase_files(), "progress.md": self.OLD_LEDGER})
+        output = self.numbers_output(plan_dir, "--phase", "2")
+        self.assertTrue(output.startswith("phase 2  phase-2-b.md  complete, not shipped  1/1\n  closed tasks: 1\n"), output)
+        self.assertNotIn("phase 1", output)
+        self.assertEqual(self.run_script("numbers", plan_dir, "--phase", "9"), (2, "error: no phase 9\n"))
+
+    def test_numbers_prints_no_wave_for_a_cycle(self):
+        plan_dir = self.plan({"plan.md": phase_text([leaf("1.1", blocked_by="1.2"), leaf("1.2", blocked_by="1.1")])})
+        output = self.numbers_output(plan_dir)
+        self.assertIn("  writers at once: n/a: no times recorded; widest disjoint wave n/a: Blocked by cycle\n", output)
+
+    def test_numbers_takes_no_status_flags(self):
+        plan_dir = self.plan({"plan.md": phase_text([leaf("1.1")])})
+        for extra in (("--running", "1.1"), ("--rolling",), ("--chains",), ("--rolling", "--cap", "2")):
+            with self.subTest(extra=extra):
+                code, output = self.run_script("numbers", plan_dir, *extra)
+                self.assertEqual(code, 2, output)
+                self.assertIn("numbers takes no --running, --rolling, --chains, or --cap", output)
 
 
 class ContractAndBlindTestLintTest(PlanCheckTest):

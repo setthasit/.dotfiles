@@ -9,8 +9,12 @@ import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+
+import ledger_counts
+import run_times
 
 PART_LEAF_CAP = 10
 BATCH_CAP = 3
@@ -22,6 +26,11 @@ OPTIONAL_DETAIL_KEYS = ("Contract", "Blind test of")
 COSTLY_CONTRACT_KINDS = ("published interface", "storage shape", "seam")
 CONTRACT_KINDS = (*COSTLY_CONTRACT_KINDS, "internal")
 DECISIONS_HEADING = "### Decisions"
+STATUS_FLAGS = ("--running", "--rolling", "--chains", "--cap")
+REFUSED_FLAGS = {"shape": STATUS_FLAGS, "numbers": STATUS_FLAGS, "mark": ("--phase", *STATUS_FLAGS)}
+NO_TIMES = "n/a: no times recorded"
+NO_CLOSED_TASK = "n/a: no closed task"
+NO_LEDGER_COUNTS = ledger_counts.LedgerCounts(0, 0, 0, 0, 0, 0, 0, 0, 0)
 
 DASH = r"\s+[—–-]\s+"
 PHASE_FILE = re.compile(r"^phase-(\d+)(-.*)?\.md$")
@@ -232,11 +241,14 @@ def load_phases(plan_dir):
     return [parse_phase(paths[0], number) for number, paths in sorted(phase_files.items())]
 
 
+def ledger_lines(plan_dir):
+    paths = [plan_dir / "progress.md", *sorted(plan_dir.glob("progress-phase-[0-9]*.md"))]
+    return [line for path in paths if path.exists() for line in path.read_text(encoding="utf-8").splitlines()]
+
+
 def read_ledger(plan_dir):
     ledger = Ledger()
-    paths = [plan_dir / "progress.md", *sorted(plan_dir.glob("progress-phase-[0-9]*.md"))]
-    lines = [line for path in paths if path.exists() for line in path.read_text(encoding="utf-8").splitlines()]
-    for line in lines:
+    for line in ledger_lines(plan_dir):
         if match := PHASE_STARTED.match(line):
             ledger.branches[int(match[1])] = match[2]
         elif match := HANDOFF.match(line):
@@ -999,15 +1011,22 @@ def phase_waves(phase):
     return [(part.id, wave) for part in phase.parts for wave in part_waves(phase.part_leaves(part.id))]
 
 
-def shape_lines(phase):
-    lines = [f"phase {phase.number}  {phase.path.name}  {len(phase.leaves)} tasks"]
+def widest_disjoint_wave(phase):
+    """Needs an acyclic phase. Returns (disjoint count, wave number); the earliest wave wins a tie."""
     widest_count, widest_wave = 0, 0
-    for wave_number, (part_id, wave) in enumerate(phase_waves(phase), 1):
+    for wave_number, (_, wave) in enumerate(phase_waves(phase), 1):
         count = disjoint_count(wave)
-        prefix = f"part {part_id}  " if part_id else ""
-        lines.append(f"{prefix}wave {wave_number}: {' '.join(leaf.id for leaf in wave)}  disjoint {count}")
         if count > widest_count:
             widest_count, widest_wave = count, wave_number
+    return widest_count, widest_wave
+
+
+def shape_lines(phase):
+    lines = [f"phase {phase.number}  {phase.path.name}  {len(phase.leaves)} tasks"]
+    for wave_number, (part_id, wave) in enumerate(phase_waves(phase), 1):
+        prefix = f"part {part_id}  " if part_id else ""
+        lines.append(f"{prefix}wave {wave_number}: {' '.join(leaf.id for leaf in wave)}  disjoint {disjoint_count(wave)}")
+    widest_count, widest_wave = widest_disjoint_wave(phase)
     chain = longest_chain(phase)
     lines.append(f"longest chain: {' '.join(leaf.id for leaf in chain)}  {len(chain)} of {len(phase.leaves)} tasks")
     lines.append(f"widest disjoint wave: {widest_count}  wave {widest_wave}")
@@ -1033,29 +1052,134 @@ def shape(plan_dir, only=None):
     return "\n\n".join("\n".join(shape_lines(phase)) for phase in chosen)
 
 
+def mark(plan_dir, events):
+    phase_numbers = {phase.number for phase in load_phases(plan_dir)}
+    now = datetime.now(timezone.utc)
+    lines = run_times.append_marks(plan_dir, events, phase_numbers, now)
+    return f"marked {len(lines)} at {now.strftime(run_times.TIME_FORMAT)}"
+
+
+def time_lines(times, closed):
+    if times is None:
+        return [f"active wall-clock per closed task: {NO_TIMES}", f"idle gaps: {NO_TIMES}"]
+    per_task = f"{times.active_minutes / closed:.1f} min" if closed else NO_CLOSED_TASK
+    return [
+        f"active wall-clock per closed task: {per_task} ({times.active_minutes:.1f} min in all)",
+        f"idle gaps: {times.idle_gaps} of 2 to 15 min ({times.idle_minutes:.1f} min), "
+        f"{times.long_gaps} over 15 min ({times.long_minutes:.1f} min)",
+    ]
+
+
+def writers_line(phase, times):
+    if times is None:
+        writers = NO_TIMES
+    elif times.writers_at_once is None:
+        writers = "n/a: no writer marks"
+    else:
+        writers = f"{times.writers_at_once:.2f}"
+    wave = "n/a: Blocked by cycle" if find_cycle(phase) else widest_disjoint_wave(phase)[0]
+    return f"writers at once: {writers}; widest disjoint wave {wave}"
+
+
+def count_lines(counts):
+    closed = counts.closed
+    if closed == 0:
+        first_review, fix_rounds = NO_CLOSED_TASK, NO_CLOSED_TASK
+    else:
+        first_review = f"{counts.first_passed} of {closed} ({100 * counts.first_passed / closed:.0f}%)"
+        fix_rounds = f"{counts.fix_rounds / closed:.2f}"
+    ship = f"{counts.ship_findings} in {counts.ship_reviews} reviews" if counts.ship_reviews else "none recorded"
+    if counts.cleanup_keys:
+        cleanups = f"at most {counts.most_cleanups}, send-backs at most {counts.most_send_backs}"
+    else:
+        cleanups = "none recorded"
+    return [
+        f"first review passed: {first_review}",
+        f"fix rounds per closed task: {fix_rounds} ({counts.fix_rounds} rounds)",
+        f"ship review findings: {ship}",
+        f"findings left open: {counts.left_open}",
+        f"cleanups per part or ship: {cleanups}",
+    ]
+
+
+def run_number_lines(phase, counts, times):
+    lines = [f"closed tasks: {counts.closed}", *time_lines(times, counts.closed), writers_line(phase, times), *count_lines(counts)]
+    if times is not None and times.skipped:
+        lines.append(f"marks skipped: {times.skipped}")
+    return lines
+
+
+def numbers(plan_dir, only=None):
+    phases = load_phases(plan_dir)
+    if only is not None:
+        phases = [phase for phase in phases if phase.number == only]
+        if not phases:
+            raise ValueError(f"no phase {only}")
+    ledger = read_ledger(plan_dir)
+    counts = ledger_counts.ledger_counts(ledger_lines(plan_dir))
+    times = run_times.time_numbers(plan_dir)
+    lines = []
+    for phase in phases:
+        lines.append(phase_summary(phase, ledger))
+        if not phase.outline:
+            phase_lines = run_number_lines(phase, counts.get(phase.number, NO_LEDGER_COUNTS), times.get(phase.number))
+            lines.extend(f"  {line}" for line in phase_lines)
+    return lines
+
+
 def leaf_id_list(text):
     ids = (token.strip() for token in text.split(","))
     return list(dict.fromkeys(leaf_id for leaf_id in ids if leaf_id))
 
 
+def phase_number_pair(arguments):
+    try:
+        phase_numbers = [int(argument) for argument in arguments]
+    except ValueError:
+        return None
+    return phase_numbers if len(phase_numbers) == 2 else None
+
+
+def given_flags(args):
+    flags = {
+        "--phase": args.phase is not None,
+        "--running": args.running is not None,
+        "--rolling": args.rolling,
+        "--chains": args.chains,
+        "--cap": args.cap is not None,
+    }
+    return {flag for flag, is_given in flags.items() if is_given}
+
+
+def or_list(items):
+    return f"{', '.join(items[:-1])}, or {items[-1]}"
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("lint", "status", "overlap", "shape"), help=(
+    parser.add_argument("command", choices=("lint", "status", "overlap", "shape", "mark", "numbers"), help=(
         "shape prints each detailed phase's waves, its longest chain, and its widest wave of tasks with disjoint files. "
-        "The longest chain is the longest run of tasks each blocked by the one before, which is not the `chain:` line of `status --chains`"
+        "The longest chain is the longest run of tasks each blocked by the one before, which is not the `chain:` line of `status --chains`. "
+        "mark appends one line per event, with the current UTC time, to the phase's times-phase-<N>.log in the plan directory. "
+        "numbers prints each phase's run numbers: closed tasks, active time, idle gaps, writers at once, reviews, and open findings"
     ))
     parser.add_argument("plan_dir", type=Path)
-    parser.add_argument("phases", nargs="*", type=int, help="overlap: the two phase numbers")
-    parser.add_argument("--phase", type=int, help="status: report this phase instead of the first open one; shape: report this phase only")
+    parser.add_argument("arguments", nargs="*", help=(
+        f"overlap: the two phase numbers; mark: one or more events, each {run_times.EVENT_SHAPE}"
+    ))
+    parser.add_argument("--phase", type=int, help="status: report this phase instead of the first open one; shape and numbers: report this phase only")
     parser.add_argument("--running", type=leaf_id_list, help="status: comma-separated IDs of tasks in flight: writing, under review, or in a fix round, as in 2.1,2.3")
     parser.add_argument("--rolling", action="store_true", help=f"status: allow up to {WRITER_CAP} writers at once instead of a batch of {BATCH_CAP}")
     parser.add_argument("--chains", action="store_true", help=f"status, with --rolling: after the batch line, print a `chain:` line for each batch task that heads a chain of up to {CHAIN_CAP} same-file tasks; a chain's tasks go to one writer, and each counts as a task in flight in --running")
     parser.add_argument("--cap", type=int, metavar="N", help=f"status, with --rolling: at most N tasks in flight, 1 to {WRITER_CAP}, when two phases share the ten slots")
     args = parser.parse_args(argv[1:])
-    if (args.command == "overlap") != (len(args.phases) == 2):
+    lacks_phase_pair = args.command == "overlap" and phase_number_pair(args.arguments) is None
+    has_stray_arguments = args.command not in ("overlap", "mark") and bool(args.arguments)
+    if lacks_phase_pair or has_stray_arguments:
         parser.error("overlap takes two phase numbers, and only overlap takes them")
-    if args.command == "shape" and (args.running is not None or args.rolling or args.chains or args.cap is not None):
-        parser.error("shape takes no --running, --rolling, --chains, or --cap")
+    refused_flags = REFUSED_FLAGS.get(args.command, ())
+    if given_flags(args) & set(refused_flags):
+        parser.error(f"{args.command} takes no {or_list(refused_flags)}")
     if args.chains and not args.rolling:
         parser.error("--chains needs --rolling")
     if args.cap is not None and not args.rolling:
@@ -1073,11 +1197,17 @@ def main(argv):
             print("clean" if not errors else f"{errors} error(s)")
             return 1 if errors else 0
         if args.command == "overlap":
-            lines = overlap_lines(args.plan_dir, *args.phases)
+            lines = overlap_lines(args.plan_dir, *phase_number_pair(args.arguments))
             print("\n".join(lines) or "overlap: none")
             return 1 if lines else 0
         if args.command == "shape":
             print(shape(args.plan_dir, args.phase))
+            return 0
+        if args.command == "mark":
+            print(mark(args.plan_dir, args.arguments))
+            return 0
+        if args.command == "numbers":
+            print("\n".join(numbers(args.plan_dir, args.phase)))
             return 0
         print("\n".join(status(args.plan_dir, args.phase, args.running or [], args.rolling, args.chains, rolling_cap)))
         return 0
