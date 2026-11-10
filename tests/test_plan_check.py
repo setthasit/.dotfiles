@@ -940,6 +940,15 @@ class ContractAndBlindTestLintTest(PlanCheckTest):
         )
         self.assert_lint_error({"plan.md": text}, expected)
 
+    def test_contract_without_interface_text_fails(self):
+        expected = (
+            "1.1 `Contract:` line has no interface text: name the symbols the consumers code against and the path that "
+            "defines them, as `Contract: <kind> - <its symbols and the path that defines them>`"
+        )
+        for contract in ("Contract: seam", "Contract: seam -    "):
+            with self.subTest(contract=contract):
+                self.assert_lint_error({"plan.md": phase_text(self.contract_leaves(contract))}, expected)
+
     def test_costly_contract_without_a_decisions_row_fails(self):
         decisions = self.DECISIONS_HEADER + "| Retry rule for 1.2 | Mirror 1.1 | None | Simpler |\n\n### Risks\n\n| 1.1 | a table outside Decisions |\n\n"
         for kind in self.COSTLY_KINDS:

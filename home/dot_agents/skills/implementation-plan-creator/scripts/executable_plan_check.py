@@ -81,6 +81,10 @@ class Leaf:
     def contract_kind(self):
         return re.split(DASH, self.fields["Contract"], maxsplit=1)[0].strip()
 
+    def contract_interface(self):
+        _, *interface = re.split(DASH, self.fields["Contract"], maxsplit=1)
+        return "".join(interface).strip()
+
     def is_blind_test(self):
         return "Blind test of" in (self.fields or {})
 
@@ -385,6 +389,11 @@ def lint_contract(phase, leaf, findings):
         findings.append(Finding(phase.path, line, (
             f"{leaf.id} is a {kind} contract that no `{DECISIONS_HEADING}` row names: run the design-it-twice procedure "
             f"of the `codebase-design` skill, then record its pick in a row whose first cell names {leaf.id}"
+        )))
+    if not leaf.contract_interface():
+        findings.append(Finding(phase.path, line, (
+            f"{leaf.id} `Contract:` line has no interface text: name the symbols the consumers code against "
+            "and the path that defines them, as `Contract: <kind> - <its symbols and the path that defines them>`"
         )))
     consumers = [other for other in phase.leaves.values() if other.id != leaf.id and leaf.id in other.blockers()]
     if len(consumers) < 2:
