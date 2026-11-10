@@ -17,9 +17,9 @@ This session is the coordinator. It lives longest in the run, so every token it 
 
 | Action | Scope |
 |---|---|
-| Read | plan files; `requirements.md` Goal, Non-goals, Quality bar, Security scope, and Acceptance only; `progress.md` tail; subagent briefs and reports; the two scoring files; package manifests, CI config, `~/.config/ai/writer-checks.allow`, and the repo's `.agents/writer-checks.sh` at setup. Read a skill's reference file with the file-read tool, one file per read, never through a shell command or chained with `cd` or `git` |
+| Read | plan files; `requirements.md` Goal, Non-goals, Quality bar, Security scope, and Acceptance only; `progress.md` tail; subagent briefs and reports; the two scoring files; package manifests, CI config, and the repo's `.agents/readiness.md` at setup. Read a skill's reference file with the file-read tool, one file per read, never through a shell command or chained with `cd` or `git` |
 | Edit | plan checkboxes and structural plan edits; `progress.md`; the part brief in the plan directory's `briefs/` |
-| Run | `python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py` `lint` and `status` on the plan directory; `grep '^## Security note'` on the ledger at ship; `grep '^Queued: '` on the ledger at a cleanup |
+| Run | `python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py` `lint` and `status` on the plan directory; `bash ~/.agents/hooks/writer-checks.sh --status` at setup; `grep '^## Security note'` on the ledger at ship; `grep '^Queued: '` on the ledger at a cleanup |
 | Spawn, message | dispatch and message subagents; message your lead |
 | Git | `status`, `log`, `diff --stat`, `rev-parse --show-toplevel`, `checkout -b`, `checkout <phase branch>`, `add <explicit files>`, `commit -- <explicit files>` |
 | Lane | the steps of the prompt's `Lane` block, and a `Merge base` message from the lead, when the prompt has them |
@@ -127,7 +127,7 @@ Writers run only the tests related to their change: the task's own test files, p
 
 ### 2. VERIFY the batch
 
-**Writer checks** decide where the full suite runs. They are on when setup finds the repo root on a line of `~/.config/ai/writer-checks.allow` and an executable `.agents/writer-checks.sh`. Then the stop hook runs lint, types, and related tests as each writer finishes, and sends a failure back once.
+**Writer checks** decide where the full suite runs. They are on when setup's probe prints `on`: the main repo root is on the owner's allow list, the checkout is the main checkout or a worktree git lists at `<main root>/.claude/worktrees/<name>`, and it has an executable `.agents/writer-checks.sh`. Then the stop hook runs lint, types, and related tests as each writer finishes, and sends a failure back once.
 
 | Writer checks | Full suite |
 |---|---|
