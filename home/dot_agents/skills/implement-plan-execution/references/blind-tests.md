@@ -20,7 +20,7 @@ A batch VERIFY in the part lists those files under Expected failures. At every g
 
 ## Dispatch
 
-The writer is `task`, never `sonic` or `task-light`. Its CODE prompt carries the `Blind test` block of `references/subagent-prompts.md`. The block's bar list is every path in the plan `Files` of its tasks, copied from the plan, minus its own `Files` and its contracts' `Files`. It never holds a path from anywhere else.
+The writer is `task`, never `sonic` or `task-light`. Its CODE prompt carries the `Blind test` block of `references/subagent-prompts.md`. The block's bar list is every path in the plan `Files` of its tasks, copied from the plan, minus its own `Files`, and minus each path of its contracts' `Files` that none of its tasks also holds. A path a contract and one of its tasks both hold, such as a stub file the task implements, stays barred. It never holds a path from anywhere else.
 
 In task worktrees it is a worktree spawn from the base **Dispatch** in `references/worktrees.md` names. It commits its red tests by that file's Writer section, and **Integrate and close** lands them like any task's, since integration runs no suite.
 
