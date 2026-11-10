@@ -39,6 +39,7 @@
   "*id_ed25519*"
   "*/.aws/credentials*"
   "*.pem*"
+  "*writer-checks.allow*"
   "env"
   "printenv*"
   "security dump-keychain*"

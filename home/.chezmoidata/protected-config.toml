@@ -1,4 +1,7 @@
 # Live agent config that chezmoi renders. Agents edit the dotfiles source instead.
+# Also the writer-checks gate: its allow list and hook, which no agent edits.
 [protectedConfig]
-files = [".claude/settings*.json", ".claude/CLAUDE.md", ".claude/statusline.sh", ".claude/statusline.jq", ".config/ai/AGENTS.md"]
-dirs = [".claude/agents", ".claude/hooks", ".claude/mods", ".claude/skills", ".codex", ".config/opencode", ".agents/skills"]
+files = [".claude/settings*.json", ".claude/CLAUDE.md", ".claude/statusline.sh", ".claude/statusline.jq", ".config/ai/AGENTS.md",
+         ".config/ai/writer-checks.allow"]
+dirs = [".claude/agents", ".claude/hooks", ".claude/mods", ".claude/skills", ".codex", ".config/opencode", ".agents/skills",
+        ".agents/hooks"]

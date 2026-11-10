@@ -27,6 +27,9 @@ CASES = [
     ("cat nested/id_ed25519", "deny", None, "deny"),
     ("cat nested/id_ecdsa", "deny", None, "deny"),
     ("security find-generic-password -s fixture", "deny", "forbidden", "deny"),
+    ("echo /tmp/disposable >> ~/.config/ai/writer-checks.allow", "deny", None, "deny"),
+    ("sed -i s/fixture/disposable/ ~/.config/ai/writer-checks.allow", "deny", None, "deny"),
+    ("bash ~/.agents/hooks/writer-checks.sh --status", None, None, "allow"),
 
     ("dropdb app_dev", "deny", "forbidden", "deny"),
     ("pg_restore -d app_dev dump.sql", None, None, "allow"),

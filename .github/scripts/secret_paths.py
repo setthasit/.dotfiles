@@ -17,9 +17,9 @@ REQUIRED_ENTRIES = {
 
 REQUIRED_PROTECTED = {
     "files": {".claude/settings*.json", ".claude/CLAUDE.md", ".claude/statusline.sh", ".claude/statusline.jq",
-              ".config/ai/AGENTS.md"},
+              ".config/ai/AGENTS.md", ".config/ai/writer-checks.allow"},
     "dirs": {".claude/agents", ".claude/hooks", ".claude/mods", ".claude/skills", ".codex", ".config/opencode",
-             ".agents/skills"},
+             ".agents/skills", ".agents/hooks"},
 }
 
 
