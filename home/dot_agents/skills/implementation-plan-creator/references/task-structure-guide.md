@@ -31,7 +31,7 @@ Leaf task IDs that must be `[x]` before this task starts, or `none`. The executo
 
 An edge exists when this task calls, extends, or imports a symbol another task creates, or when both tasks edit the same file. Nothing else is an edge: not "feels tidier after", not same layer, not same scenario, not adjacent numbering.
 
-A phase's first task is usually `none`. A test leaf is blocked by every leaf whose behaviour it covers.
+A phase's first task is usually `none`. A blind test is blocked by its contracts only, never by the leaves it tests: `## Blind Tests`.
 
 ### Change
 
@@ -48,6 +48,7 @@ One to three observations, each checkable by a reviewer who did not write the co
 |---|---|
 | Add validation | `POST /users` with empty email → 400 `invalid_email` |
 | Write tests | `TestCreateUser_EmptyEmail` passes |
+| Write acceptance tests | `pytest tests/test_export_acceptance.py` fails, each test on the stub's `NotImplementedError`, none on an import, syntax, or fixture error |
 | Wire the endpoint | `curl localhost:8080/health` → `{"status":"ok"}` |
 | Improve performance | `BenchmarkExport` under 200 ms for 10k rows |
 
@@ -91,25 +92,40 @@ A leaf writes the unit tests for its own change: its `Files` line lists the test
 
 ```markdown
 - [ ] Task 2: Core Logic
-  - [ ] 2.1: Implement status transitions   ← unit tests included
-  - [ ] 2.2: Add validation rules           ← unit tests included
-  - [ ] 2.3: Integration test for status changes through the API
+  - [ ] 2.1: Define the status transition interface   ← contract
+  - [ ] 2.2: Blind test of status changes through the API
+  - [ ] 2.3: Implement status transitions             ← unit tests included
+  - [ ] 2.4: Add validation rules                     ← unit tests included
 ```
 
 A separate test leaf only for:
 
-- an integration or end-to-end test spanning several leaves. It is blocked by each of them
+- an integration or end-to-end test spanning several leaves. It is a blind test of them: `## Blind Tests`
 - test infrastructure: a harness, fixtures, or a fake that later leaves use. It is sequenced before them
+
+## Contract Tasks
+
+A contract task creates the types, interfaces, schema, or signatures that two or more leaves consume. It carries one optional line, its kind, then its symbols and the path that defines them:
+
+```markdown
+Contract: seam - `ExportSink` and `exportRows(filter)` in `src/export/port.ts`
+```
+
+- The kind is `published interface`, `storage shape`, `seam`, or `internal`. It decides the design: the first three get the four-way design of `SKILL.md` step 3, and `internal` is designed once
+- Each consumer is blocked by the contract alone. Add an edge between two consumers only when both edit one file, or one calls a symbol only the other creates
+- A blind test runs against the contract → the contract ships callable stubs that fail at call time, each in the file owned by the consumer that implements it, and its `Files` lists each of those files. The blind test then fails on behaviour, never on an import
+
+## Blind Tests
+
+A test spanning several leaves is a blind test of them, written without sight of their code. It names them in one optional line, such as `Blind test of: 2.3, 2.4`, and its `Blocked by` names its contracts only.
+
+- Number it right after its contract, or first in its part when the contract sits in an earlier part, so the fill starts it before the leaves it names
+- It sits in the same part as every leaf it names, and shares no `Files` path with them
+- `Done when` is a run that fails for a stated reason, each test on a contract stub: the `Write acceptance tests` row above. Its tests must pass before the part ends
 
 ## Task Ordering
 
-Follow the project's layers. Within a layer: interface or type changes → implementation. Integration tests after the leaves they span.
-
-- **Go:** Entities → Repositories → Services → Transport → DI
-- **TypeScript/Node:** Types → Data Access → Services → Controllers → Routes
-- **React Native:** Types → Hooks → Components → Screens → Navigation
-- **Swift/iOS:** Models → Services → ViewModels → Views
-- **C#/.NET:** Models → Repositories → Services → Controllers
+Contract tasks first, each blind test before the leaves it names (`## Blind Tests` says where), and a contract's consumers side by side. Inside a wave, number a callee before its caller, so the fill takes it first. That is plan order only, never a `Blocked by` edge: with the contract's types and stubs in place, a caller codes against the callee's interface, not its body.
 
 ## Edge Cases, Generated Code, Repo Docs
 

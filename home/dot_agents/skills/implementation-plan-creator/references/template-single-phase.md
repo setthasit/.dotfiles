@@ -45,8 +45,9 @@ Ends with: {what is true on the branch after this part: symbols, contracts, beha
 Ends with: {…. The plan is mergeable}
 
 - [ ] Task 2: {Task Name}
-  - [ ] 2.1: {Subtask}
-  - [ ] 2.2: {Integration test across 1.2 and 2.1}
+  - [ ] 2.1: {Blind test of 2.2 and 2.3}
+  - [ ] 2.2: {Subtask}
+  - [ ] 2.3: {Subtask}
 
 ## Implementation Details
 
@@ -56,8 +57,9 @@ Ends with: {…. The plan is mergeable}
 Serves: R1.S1
 Files: modify `{path}`; test `{path}`
 Blocked by: none
+Contract: {published interface | storage shape | seam | internal} - {its symbols and the path that defines them}. {Only when two or more leaves consume what this leaf creates: delete the line otherwise}
 Read first: `{path:line}` ({what to copy from it}); `{path:line}` ({contract to honour})
-Change: {concrete identifiers, signatures, expected outputs}. Unit tests for each scenario served
+Change: {concrete identifiers, signatures, expected outputs}. {With a blind test against it: callable stubs that fail at call time, each in its consumer's file, listed in `Files`.} Unit tests for each scenario served
 Done when: {observable check}; `{test name}` passes
 
 #### 1.2: {Subtask}
@@ -70,21 +72,30 @@ Done when: {…}
 
 ### Task 2: {Task Name}
 
-#### 2.1: {Subtask}
+#### 2.1: {Blind test}
+Serves: R1.S1, R1.S2
+Files: create `{test path}`
+Blocked by: 1.1
+Blind test of: 2.2, 2.3
+Read first: `{contract path:line}` (the interface under test); `{existing integration test path:line}` (fixture and setup style)
+Change: one test per scenario served, through the real entry point, asserting real values
+Done when: `{test command}` fails, each test on a contract stub, none on an import, syntax, or fixture error; every scenario in Serves has a test
+
+#### 2.2: {Subtask}
 Serves: {…}
 Files: {…}
-Blocked by: {leaf task IDs, or none}
+Blocked by: 1.1
 Read first: {…}
 Change: {…}
 Done when: {…}
 
-#### 2.2: {Integration test}
-Serves: R1.S1, R1.S2
-Files: create `{test path}`
-Blocked by: 1.2, 2.1
-Read first: `{existing integration test path:line}` (fixture and setup style)
-Change: one test per scenario served, through the real entry point, asserting real values
-Done when: `{test names}` pass; every scenario in Serves has a test
+#### 2.3: {Subtask}
+Serves: {…}
+Files: {…}
+Blocked by: 1.1
+Read first: {…}
+Change: {…}
+Done when: {…}
 
 ## Phase Verification
 
