@@ -1,0 +1,44 @@
+# Rolling Dispatch
+
+Reached when **Dispatch mode** in `SKILL.md` is rolling. Each task moves through writer, judge, and close-out on its own, with no batch. Steps 1 to 5 of the cycle still say what each step does. This file says when it runs.
+
+## In flight
+
+A task is in flight from its first dispatch, an approach check or its writer, until its close-out commit. A task under review or in a fix round is still in flight: its edits sit uncommitted in the shared tree. In flight means dispatched by this session.
+
+**Ceiling**: at most ten tasks in flight, so at most ten writers run. With ten in flight, start nothing until one closes.
+
+## Each wake
+
+A report arrives → act on it in that turn, then end the turn. Several reports in one wake → act on each. Never act on a task whose report is not in: no read of its diff, no message asking how it goes, no early judge. Use only the actions the coordinator's **Allowed** table names.
+
+| Report | Action, in the same turn |
+|---|---|
+| Approach check | By `references/approach-check.md`. Passed → dispatch that task's writer |
+| Writer, or its answer to a proof request | Its proof check and scope check by step 3. A `Done when` line with no proof → message that writer, and no judge yet. Proven → dispatch that task's judges by the **Role → agent** table at once, while the other writers run. No VERIFY spawn |
+| Judge | Score with `references/scoring.md` and route by `references/drift.md` at once. PASS on the latest reviewed diff, with no check the writer reports still failing → close it out now. FIX or BLOCKED → that task's fix round by `references/fix-round.md` |
+| Fix-round writer | That task's re-review, by `references/fix-round.md`, with no VERIFY spawn |
+
+The third failed review on one task goes to the Diagnose scout by step 4. It holds that task only.
+
+## Close-out in pass order
+
+A task closes in the turn its PASS is scored, by step 5 items 1 to 3 unchanged, even while an earlier task in plan order is still under review. Each closed task gets its own commit and its own `done` entry. Item 4's re-run of `status` is the fill below.
+
+## Fill free slots
+
+After every close-out, and at any wake with fewer than ten tasks in flight, run:
+
+```
+python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py status <plan dir> --running <every in-flight ID, comma-separated>
+```
+
+Dispatch exactly its `batch:` line in one parallel dispatch, each leaf by step 1, a `Risk:` line through its approach check first. `batch: none` → dispatch nothing. Never pick a leaf yourself and never widen the line: the script holds the blocker, shared-path, and ceiling rules. A status call that leaves out an in-flight ID offers that task again.
+
+## The full suite runs on a quiet tree
+
+No VERIFY runs per task or per fix round: the writer checks hook covers each writer. The part check's full-suite run, by the Part boundary in `references/ship.md`, starts only after the part's last close-out, with no writer running. The phase's last part goes to the ship the same way.
+
+## Resume
+
+The **Resume** rules in `SKILL.md` apply as written. A resumed session has nothing in flight, so its first `status` call carries no `--running`.

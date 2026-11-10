@@ -5,7 +5,7 @@ description: Use when executing an implementation plan: a `.plans/**/plan.md` or
 
 # Implementation Plan Execution
 
-Run a checkbox plan in dependency order. Each batch of leaf tasks goes through five steps: dispatch writers, verify the batch, dispatch judges, route findings, close out. With writer checks on, the batch skips VERIFY and the part check runs the full suite once. With them off, VERIFY and the judges go out in one parallel dispatch. Writers and judges for independent leaves run in parallel. Findings, close-out, and commits stay per task, in plan order. One session runs one part. A phase ends as one PR a human can review.
+Run a checkbox plan in dependency order. Each batch of leaf tasks goes through five steps: dispatch writers, verify the batch, dispatch judges, route findings, close out. With writer checks on, the batch skips VERIFY and the part check runs the full suite once. With them off, VERIFY and the judges go out in one parallel dispatch. Writers and judges for independent leaves run in parallel. Findings, close-out, and commits stay per task, in plan order. In rolling dispatch each task takes the same steps on its own, with no batch: see **Dispatch mode**. One session runs one part. A phase ends as one PR a human can review.
 
 Scoring has two sources. The `clean-code` skill's Review Scoring reference is the rubric: acceptance gates and finding levels. `references/scoring.md` turns the judges' findings into one decision. Load nothing else from `clean-code`: this session writes and reviews no code.
 
@@ -26,7 +26,7 @@ This session is the coordinator. It lives longest in the run, so every token it 
 
 Everything else is a spawn: reading a source or test file, running a test, lint, build, or the app, diagnosing a failure, reviewing a diff, fixing a finding. Reaching for one of those means a dispatch was skipped.
 
-**After a dispatch, stop.** No reads, no edits, no commands while any spawn is running. Wait for every report in flight.
+**Batch mode: after a dispatch, stop.** No reads, no edits, no commands while any spawn is running. Wait for every report in flight. Rolling mode acts on each report as it arrives, by `references/rolling.md`.
 
 **Pointers, not payloads.** Forward the plan's `Read first` lines. Missing or stale → a `scout` brief, never a hunt in this session. Read a finished subagent's report. Never re-read the code to reconstruct what it did.
 
@@ -99,6 +99,13 @@ Run `references/setup.md` before the first dispatch. `plan_check.py status` is t
 
 ## The cycle
 
+**Dispatch mode**, decided once per session before the first dispatch:
+
+| Mode | When | How |
+|---|---|---|
+| Rolling | The host map names a rolling dispatch, and writer checks are on (step 2) | `references/rolling.md` |
+| Batch | Every other case | Steps 1 to 5 below. The `batch:` line of `plan_check.py status` is the only source of leaves |
+
 ### 1. DISPATCH writers
 
 One fresh writer per leaf, with the CODE prompt. Point it at its task block in the phase file and its scenarios in `requirements.md` by ID, never a pasted copy. Write out only what no file holds: the must-not-break list, task-mapped Acceptance criteria, and selected prior feedback, verbatim.
@@ -109,7 +116,7 @@ A leaf with a `Risk:` line runs `references/approach-check.md` first: its writer
 
 Writers run only the tests related to their change: the task's own test files, plus the tests that load a file the task changed. The project's related-test command, when setup found one, decides the list. The full suite runs at VERIFY, step 2.
 
-**Batch rule.** One parallel dispatch spawns the leaves on the `batch:` line of `plan_check.py status`, each as its own writer. The script allows at most three, all in the current part, every `Blocked by` ID already `[x]`, and `Files` pairwise disjoint. Never widen a batch beyond that line.
+**Batch rule.** One parallel dispatch spawns the leaves on the `batch:` line of `plan_check.py status`, each as its own writer. The script allows at most ten, all in the current part, every `Blocked by` ID already `[x]`, and `Files` pairwise disjoint. Never widen a batch beyond that line.
 
 - Up to three leaves may share a single `sonic` spawn only when mechanical, same file, no branching, and off the security surface
 - Two stacks in one plan → one spawn per stack, stack named in every prompt
