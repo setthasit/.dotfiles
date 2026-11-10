@@ -52,11 +52,11 @@ Instrument: [tool or command used]
 Matrix: [rows observed out of total, each unobserved row named]
 Budgets: [each Craft criterion → measured value, or unmeasured and why]
 Findings: [ID, level, criterion, step, observed against expected, evidence, standard source -> fix]
-Beyond the bar: [gaps no criterion names, one line each]
+Beyond the bar: [one line per gap no criterion names, most noticed first: #[rank] [user | operator | code] - [gap] - [evidence] -> [fix]. #1 is the gap step 5 of the audit names. user: a user of the surface would perceive it. operator: someone running or debugging the system relies on it. code: code quality only]
 Not verified: [checks that need a human, as steps the user can take]
 ```
 
-A Craft finding against a `Craft:` criterion scores like any mandatory Acceptance criterion. Each `Beyond the bar` line becomes a `## Found - craft - ...` ledger entry. Never a fix task without the user.
+A Craft finding against a `Craft:` criterion scores like any mandatory Acceptance criterion. Each `Beyond the bar` line becomes a `## Found - craft (#[rank] [tag]) - [gap] - [location] - beyond the bar` ledger entry, in the pass's order. A fix task needs the user, or a lead's craft budget in the `implement-plan-lead` skill.
 
 ### SECURITY REVIEW prompt
 
