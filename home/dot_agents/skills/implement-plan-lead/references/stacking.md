@@ -12,7 +12,7 @@ All hold, otherwise M waits for N's merge and runs by the Loop:
 
 ## Check ahead
 
-After approving M's planned-ahead plan, while N runs its last part, with **When** and the serial-ruling and base-branch bullets of §1 in `references/parallel.md` holding: spawn a fresh `reviewer` with that file's PARALLEL CHECK prompt, its table cut to Runtime, Browser, Machine, External, and Setup, and this sentence after its first paragraph: "Phase [M] starts on phase [N]'s branch while [N]'s ship runs, so its code builds on [N]'s by design: judge only these factors."
+After approving M's planned-ahead plan, while N runs its last part, with **When** and the serial-ruling and base-branch bullets of §1 in `references/parallel.md` holding: spawn a fresh `reviewer` with that file's PARALLEL CHECK prompt, its table cut to Runtime, Browser, Machine, External, and Setup, and this sentence after its first paragraph: "Phase [M] starts on phase [N]'s branch while [N]'s ship runs, so its code builds on [N]'s by design: judge only these factors. Phase [N]'s ship keeps the settings it runs with now, so put every run rule on phase [M]'s side."
 
 | Result | Append to `progress.md` |
 |---|---|
