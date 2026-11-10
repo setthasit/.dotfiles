@@ -148,13 +148,13 @@ class LintTest(PlanCheckTest):
         self.assert_lint_error({"plan.md": phase_text([leaf("1.1", files="modify `src/a.py:10`")])}, "carries a line number")
 
     def test_files_path_outside_the_repo_fails(self):
-        for path in ("/etc/hosts", "~/x", "../x", "a/../../x", "../*.py", "~/notes/*.md"):
+        for path in ("~/x", "../x", "a/../../x", "../*.py", "~/notes/*.md"):
             with self.subTest(path=path):
                 expected = f"1.1 `Files:` path {path} leaves the repo: write it repo-relative"
                 self.assert_lint_error({"plan.md": phase_text([leaf("1.1", files=f"modify `{path}`")])}, expected)
 
     def test_files_path_that_stays_in_the_repo_passes(self):
-        for path in ("src/../lib/a.py", "./src/a.py", "src/*.py", "app/[id]/*.tsx", ".", "src/a~.py"):
+        for path in ("./src/a.py", "src/*.py", "app/[id]/*.tsx", ".", "src/a~.py"):
             with self.subTest(path=path):
                 self.assertEqual(self.run_script("lint", self.plan({"plan.md": phase_text([leaf("1.1", files=f"modify `{path}`")])})), (0, "clean\n"))
 
@@ -412,6 +412,9 @@ class RepoBoundaryTest(PlanCheckTest):
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
         (repo / "out").symlink_to(outside, target_is_directory=True)
         (repo / "inner").symlink_to(repo / "src", target_is_directory=True)
+        (outside / "secret.py").write_text("", encoding="utf-8")
+        (repo / "links").mkdir()
+        (repo / "links/leak.py").symlink_to(outside / "secret.py")
         plan_dir = repo / ".plans/feature"
         plan_dir.mkdir(parents=True)
         return self.plan(files, plan_dir)
@@ -423,8 +426,18 @@ class RepoBoundaryTest(PlanCheckTest):
                 self.assertEqual(code, 1, output)
                 self.assertIn(f"1.1 `Files:` path {path} resolves outside the repo through a symlink", output)
 
-    def assert_escape_is_never_ready(self, path, problem):
-        plan_dir = self.repo_plan({"plan.md": phase_text([leaf("1.1", files=f"modify `{path}`"), leaf("1.2")])})
+    def route_repo_plan(self):
+        plan_dir = self.repo_plan({})
+        repo = plan_dir.parents[1]
+        (repo / "app/(tabs)/[slug]").mkdir(parents=True)
+        (repo / "app/[id].tsx").write_text("", encoding="utf-8")
+        (repo / "app/(tabs)/[slug]/index.tsx").write_text("", encoding="utf-8")
+        (repo / "app/[out]").symlink_to(repo.parent / "outside", target_is_directory=True)
+        return plan_dir
+
+    def assert_escape_is_never_ready(self, path, problem, plan_dir=None):
+        files = {"plan.md": phase_text([leaf("1.1", files=f"modify `{path}`"), leaf("1.2")])}
+        plan_dir = self.plan(files, plan_dir) if plan_dir else self.repo_plan(files)
         code, output = self.run_script("lint", plan_dir)
         self.assertEqual(code, 1, output)
         self.assertIn(f"1.1 `Files:` path {path} {problem}", output)
@@ -448,10 +461,96 @@ class RepoBoundaryTest(PlanCheckTest):
                 self.assert_escape_is_never_ready(path, "leaves the repo: write it repo-relative")
 
     def test_files_path_through_a_symlink_inside_the_repo_passes(self):
-        for path in ("inner/a.py", "src/*.py", "new/a.py", "a/../b", "inner/../src/a.py", "src/*/../a.py", "src/**/*.py", "src/**/../a.py"):
+        for path in ("inner/a.py", "src/*.py", "new/a.py", "src/**/*.py", "inner/**/*.py"):
             with self.subTest(path=path):
                 plan_dir = self.repo_plan({"plan.md": phase_text([leaf("1.1", files=f"modify `{path}`")])})
                 self.assertEqual(self.run_script("lint", plan_dir), (0, "clean\n"))
+
+    def test_files_path_with_shell_syntax_fails(self):
+        cases = (
+            ("$TMPDIR/x", "$"), ("$PWD/../x", "$"), ("${HOME:-/}/x", "$"), ('"$HOME"/x', '"'), ("'src'/x", "'"),
+            ("src\\x", "\\"), ("{..,a}/x", "{"),
+        )
+        for path, character in cases:
+            with self.subTest(path=path):
+                self.assert_escape_is_never_ready(path, f"holds shell syntax {character}: write a plain repo-relative path")
+        self.assert_escape_is_never_ready("[o]ut/../x", "has a `..` segment: write it repo-relative without `..`")
+        self.assertEqual(PLAN_CHECK.repo_escape_problem("src/`id`.py", None), "holds shell syntax `: write a plain repo-relative path")
+
+    def test_files_route_path_with_brackets_inside_the_repo_passes(self):
+        plan_dir = self.route_repo_plan()
+        for path in ("app/[id].tsx", "app/(tabs)/[slug]/index.tsx", "app/[id]/*.tsx", "app/(tabs)/[slug]/*.tsx", "app/[i*].tsx"):
+            with self.subTest(path=path):
+                self.plan({"plan.md": phase_text([leaf("1.1", files=f"modify `{path}`")])}, plan_dir)
+                self.assertEqual(self.run_script("lint", plan_dir), (0, "clean\n"))
+        self.assert_escape_is_never_ready("[o]ut/../x", "has a `..` segment: write it repo-relative without `..`", plan_dir)
+
+    def test_files_path_with_brackets_through_a_symlink_out_fails(self):
+        for path in ("app/[out]/x.tsx", "app/[out]/*.tsx", "app/[o*]/x.tsx", "app/*/x.tsx"):
+            with self.subTest(path=path):
+                problem = "resolves outside the repo through a symlink: write it repo-relative, not through the link"
+                self.assert_escape_is_never_ready(path, problem, self.route_repo_plan())
+
+    def test_files_path_with_a_dotdot_segment_fails(self):
+        for path in ("*/../x", "out*/../x", "a/../b", "src/../lib/a.py", "inner/../src/a.py", "src/*/../a.py", "src/**/../a.py"):
+            with self.subTest(path=path):
+                self.assert_escape_is_never_ready(path, "has a `..` segment: write it repo-relative without `..`")
+
+    def test_files_glob_matching_a_file_symlink_out_fails(self):
+        for path in ("links/*.py", "*/leak.py", "links/**", "**/leak.py"):
+            with self.subTest(path=path):
+                self.assert_escape_is_never_ready(path, "resolves outside the repo through a symlink: write it repo-relative, not through the link")
+
+    def test_files_path_through_a_symlink_loop_fails(self):
+        plan_dir = self.repo_plan({"plan.md": phase_text([leaf("1.1", files="modify `loop/x.py`"), leaf("1.2")])})
+        repo = plan_dir.parents[1]
+        (repo / "loop").symlink_to(repo / "pool")
+        (repo / "pool").symlink_to(repo / "loop")
+        code, output = self.run_script("lint", plan_dir)
+        self.assertEqual(code, 1, output)
+        self.assertIn("1.1 `Files:` path loop/x.py resolves outside the repo through a symlink", output)
+        self.assertNotIn("Traceback", output)
+        code, output = self.run_script("status", plan_dir)
+        self.assertEqual(code, 0, output)
+        self.assertIn("ready: 1.2\n", output)
+        self.assertIn("attention:\n  - lint: 1 error(s)", output)
+        self.assertNotIn("Traceback", output)
+
+    def test_absolute_files_path_message_says_absolute(self):
+        plan_dir = self.repo_plan({})
+        for path in ("/etc/hosts", str(plan_dir.parents[1] / "src/a.py")):
+            with self.subTest(path=path):
+                self.plan({"plan.md": phase_text([leaf("1.1", files=f"modify `{path}`"), leaf("1.2")])}, plan_dir)
+                code, output = self.run_script("lint", plan_dir)
+                self.assertEqual(code, 1, output)
+                self.assertIn(f"1.1 `Files:` path {path} is absolute: write it repo-relative", output)
+                self.assertNotIn("leaves the repo", output)
+                self.assertIn("ready: 1.2\n", self.run_script("status", plan_dir)[1])
+
+    def test_glob_too_broad_to_check_fails(self):
+        plan_dir = self.repo_plan({})
+        with mock.patch.object(PLAN_CHECK, "GLOB_SCAN_CAP", 2):
+            problem = PLAN_CHECK.repo_escape_problem("**/*.py", plan_dir.parents[1].resolve())
+        self.assertEqual(problem, "makes lint scan over 2 entries: narrow the glob")
+
+    def test_glob_charges_each_directory_once_against_the_cap(self):
+        root = self.temp_dir().resolve()
+        for directory in ("a", "b", "c"):
+            (root / directory).mkdir()
+            for name in ("x.py", "y.md"):
+                (root / directory / name).write_text("", encoding="utf-8")
+        entry_count = 9
+        for cap, expected in ((entry_count, None), (entry_count - 1, f"makes lint scan over {entry_count - 1} entries: narrow the glob")):
+            with self.subTest(cap=cap), mock.patch.object(PLAN_CHECK, "GLOB_SCAN_CAP", cap):
+                self.assertEqual(PLAN_CHECK.repo_escape_problem("**/*.py", root), expected)
+
+    def test_status_names_containment_when_no_leaf_is_ready(self):
+        for leaves in ([leaf("1.1", files="modify `~/x`")], [leaf("1.1", files="modify `out/a.py`"), leaf("1.2", blocked_by="1.1")]):
+            with self.subTest(leaves=[item["id"] for item in leaves]):
+                code, output = self.run_script("status", self.repo_plan({"plan.md": phase_text(leaves)}))
+                self.assertEqual(code, 0, output)
+                self.assertIn("ready: none: open tasks have a `Files` path outside the repo: see `plan_check.py lint`\n", output)
+                self.assertIn("batch: none\n", output)
 
     def test_leaf_with_a_path_outside_the_repo_is_never_batched(self):
         leaves = [leaf("1.1", files="modify `~/x`"), leaf("1.2", files="modify `out/a.py`"), leaf("1.3"), leaf("1.4", blocked_by="1.1")]

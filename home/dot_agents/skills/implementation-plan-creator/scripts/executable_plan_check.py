@@ -31,6 +31,8 @@ PARENTHETICAL = re.compile(r"\([^)]*\)")
 DEPENDS_ON = re.compile(r"^\*\*Depends on\*\*:\s*(.*)$")
 PHASE_LIST = re.compile(r"^\d+(\s*,\s*\d+)*$")
 GLOB_CHARACTER = re.compile(r"[*?]")
+SHELL_SYNTAX = re.compile(r"[$`'\"\\{]")
+GLOB_SCAN_CAP = 10_000
 LINE_SUFFIX = re.compile(r":\d+(-\d+)?$")
 FENCES = ("```", "~~~")
 SCENARIO_ID = re.compile(r"^R\d+\.S\d+$")
@@ -404,8 +406,12 @@ def is_glob(path):
     return "*" in path or "?" in path
 
 
+def matches_with_literal_brackets(name, pattern):
+    return fnmatch.fnmatchcase(name, pattern.replace("[", "[[]"))
+
+
 def glob_matches(path, pattern):
-    return is_glob(pattern) and fnmatch.fnmatchcase(path, pattern.replace("[", "[[]"))
+    return is_glob(pattern) and matches_with_literal_brackets(path, pattern)
 
 
 def literal_directory(path):
@@ -447,8 +453,11 @@ def climbs_above_start(segments, depth=0):
 
 
 def is_written_outside_repo(path):
-    target = os.path.normpath(path)
-    return os.path.isabs(target) or target.startswith(("~", "$HOME", "${HOME}")) or climbs_above_start(path.split("/"))
+    return os.path.normpath(path).startswith(("~", "$HOME", "${HOME}")) or climbs_above_start(path.split("/"))
+
+
+def has_dotdot_segment(path):
+    return os.pardir in path.split("/")
 
 
 def without_wildcard_steps(segments):
@@ -463,22 +472,113 @@ def without_wildcard_steps(segments):
     return kept
 
 
-def escapes_through_symlink(path, repo_root):
+def resolved_path(path):
+    """Return None when the path cannot be resolved, as through a symlink loop."""
+    try:
+        return Path(os.path.realpath(path, strict=True))
+    except (FileNotFoundError, NotADirectoryError):
+        return Path(os.path.realpath(path))
+    except OSError:
+        return None
+
+
+def resolves_inside(path, repo_root):
+    resolved = resolved_path(path)
+    return resolved is not None and resolved.is_relative_to(repo_root)
+
+
+class GlobTooBroad(Exception):
+    pass
+
+
+@dataclass
+class RepoWalk:
+    root: Path
+    entries_left: int
+    listings: dict = field(default_factory=dict)
+
+    def names(self, directory):
+        if directory in self.listings:
+            return self.listings[directory]
+        try:
+            names = os.listdir(directory)
+        except OSError:
+            names = []
+        self.entries_left -= len(names)
+        if self.entries_left < 0:
+            raise GlobTooBroad
+        self.listings[directory] = names
+        return names
+
+    def descendants(self, directory):
+        seen, pending = {directory}, [directory]
+        while pending:
+            current = pending.pop()
+            for name in self.names(current):
+                child = current / name
+                yield child
+                resolved = resolved_path(child)
+                if resolved is not None and resolved.is_relative_to(self.root) and resolved.is_dir() and resolved not in seen:
+                    seen.add(resolved)
+                    pending.append(resolved)
+
+    def matches(self, directory, segment):
+        if segment == "**":
+            yield directory
+            yield from self.descendants(directory)
+        elif is_glob(segment):
+            yield from (directory / name for name in self.names(directory) if matches_with_literal_brackets(name, segment))
+        else:
+            yield directory / segment
+
+    def reaches_outside(self, path):
+        frontier = {self.root}
+        for segment in path.split("/"):
+            if segment in ("", os.curdir):
+                continue
+            reached = set()
+            for directory in frontier:
+                for candidate in self.matches(directory, segment):
+                    resolved = resolved_path(candidate)
+                    if resolved is None or not resolved.is_relative_to(self.root):
+                        return True
+                    if resolved.is_dir():
+                        reached.add(resolved)
+            frontier = reached
+        return False
+
+
+def dotdot_escapes_through_symlink(path, repo_root):
     literal, wildcard_part = split_at_wildcard(path)
-    resolved = repo_root.joinpath(*literal).resolve()
-    if not resolved.is_relative_to(repo_root):
+    resolved = resolved_path(repo_root.joinpath(*literal))
+    if resolved is None or not resolved.is_relative_to(repo_root):
         return True
-    if not repo_root.joinpath(*without_wildcard_steps(path.split("/"))).resolve().is_relative_to(repo_root):
+    if not resolves_inside(repo_root.joinpath(*without_wildcard_steps(path.split("/"))), repo_root):
         return True
     return climbs_above_start(wildcard_part, len(resolved.relative_to(repo_root).parts))
 
 
+def escapes_through_symlink(path, repo_root):
+    if has_dotdot_segment(path):
+        return dotdot_escapes_through_symlink(path, repo_root)
+    return RepoWalk(repo_root, GLOB_SCAN_CAP).reaches_outside(path)
+
+
 def repo_escape_problem(path, repo_root):
     path = LINE_SUFFIX.sub("", path)
+    if os.path.isabs(path):
+        return "is absolute: write it repo-relative"
     if is_written_outside_repo(path):
         return "leaves the repo: write it repo-relative"
-    if repo_root is not None and escapes_through_symlink(path, repo_root):
-        return "resolves outside the repo through a symlink"
+    if shell_syntax := SHELL_SYNTAX.search(path):
+        return f"holds shell syntax {shell_syntax[0]}: write a plain repo-relative path"
+    try:
+        if repo_root is not None and escapes_through_symlink(path, repo_root):
+            return "resolves outside the repo through a symlink: write it repo-relative, not through the link"
+    except GlobTooBroad:
+        return f"makes lint scan over {GLOB_SCAN_CAP} entries: narrow the glob"
+    if has_dotdot_segment(path):
+        return "has a `..` segment: write it repo-relative without `..`"
     return None
 
 
@@ -609,6 +709,14 @@ def attention_items(phase, ledger, lint_errors):
     return items
 
 
+def nothing_ready_reason(part_leaves, running, repo_root):
+    if running:
+        return "none: open tasks are running or wait on blockers that are not done"
+    if any(not leaf.done and leaves_repo(leaf, repo_root) for leaf in part_leaves):
+        return "none: open tasks have a `Files` path outside the repo: see `plan_check.py lint`"
+    return "none: open tasks wait on blockers that are not done"
+
+
 def run_part_lines(phase, ledger, running, writer_cap, repo_root):
     lines = []
     branch = ledger.branches.get(phase.number)
@@ -624,8 +732,7 @@ def run_part_lines(phase, ledger, running, writer_cap, repo_root):
     if not phase.leaves:
         lines.append("ready: none: the phase has no leaf tasks")
     else:
-        nothing_ready = "none: open tasks are running or wait on blockers that are not done" if running else "none: open tasks wait on blockers that are not done"
-        lines.append("ready: " + (" ".join(leaf.id for leaf in ready) or nothing_ready))
+        lines.append("ready: " + (" ".join(leaf.id for leaf in ready) or nothing_ready_reason(part_leaves, running, repo_root)))
     lines.append("batch: " + (" ".join(leaf.id for leaf in batch) or "none"))
     return lines
 
