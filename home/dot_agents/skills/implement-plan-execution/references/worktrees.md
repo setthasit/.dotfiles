@@ -12,6 +12,8 @@ In a shared tree the coordinator leaves out every block and line marked `(task w
 
 Every writer, a fresh writer taking over a task, and the cleanup writer go out as a worktree spawn. The prompt names the base: `git rev-parse HEAD` in your checkout, read after any close-out of the same turn, so a task that shares a path with a closed one starts from a tip that holds its commit. A writer taking over also gets the task's last commit and the task's base. The task's base is its dispatch base, replaced by the new base a conflict round reports.
 
+In this mode every `status --rolling` call also carries `--chains`, and a `chain:` line goes by `references/chains.md`.
+
 ## Writer
 
 The section a writer in a task worktree reads. [base] and [relative plan dir] come from your prompt.
@@ -31,7 +33,7 @@ Proof's before state, once the source has changed: commit, `git checkout [base] 
 
 Every writer report: the first, a fix round, a conflict round, the cleanup, and its send-back. In order, before any judge:
 
-1. The `Worktree:` path is `<main root>/.claude/worktrees/<one segment>`, `git worktree list` names it, and it holds no quote, newline, or other control character. The `Commits:` base is the base the prompt named, and base and tip are hex hashes. Otherwise hold that task and stop and ask: its stop checks did not run
+1. The `Worktree:` path is `<main root>/.claude/worktrees/<one segment>`, `git worktree list` names it, and it holds no quote, newline, or other control character. The `Commits:` base is the task's base by **Dispatch**: after a conflict round, the [current tip] its CONFLICT prompt named. Base and tip are hex hashes. Otherwise hold that task and stop and ask: its stop checks did not run
 2. `rsync -a --update '<worktree>/[relative plan dir]/reports/' '<plan dir>/reports/'`, and the same for `scripts/`. Judges, the ledger, and Diagnose read the report there. A non-zero exit holds the task and keeps its worktree
 3. `git -C '<worktree>' status --short --branch` prints only `## HEAD (no branch)`. Otherwise message the writer once to commit or detach. Still not → hold the task and stop and ask
 4. The review scope is `git diff --stat <base>..<tip>`, in place of the scope check in `SKILL.md` step 3
@@ -57,7 +59,7 @@ In pass order, in your checkout:
 1. `git cherry-pick --no-commit <base>..<tip>`. A conflict → **Conflict**
 2. Close-out items 1 and 2 in `SKILL.md`, with the touched paths from `git diff --name-only --no-renames <base> <tip>`, which names both sides of a rename, so the task lands as one path-scoped commit. Those names come from a writer's commits: single-quote each one in the command. A name holding a quote, a newline, or another control character stops and asks
 3. `git status --short` shows nothing outside the plan directory and `.claude/`. Otherwise stop and ask
-4. Only when `git -C '<path>' status --short` prints nothing and `git -C '<path>' rev-parse HEAD` equals the task's last reported tip, otherwise keep it with `kept - <reason>`: `git worktree unlock '<path>'` when `git worktree list --porcelain` shows it `locked`, since Claude Code locks a kept agent worktree. Then `git worktree remove '<path>'` and `git branch -d '<the branch it started on>'`. Never with `--force`
+4. Only when `git -C '<path>' status --short` prints nothing and `git -C '<path>' rev-parse HEAD` equals the task's last reported tip, otherwise keep it with `kept - <reason>`: `git worktree unlock '<path>'` when `git worktree list --porcelain` shows it `locked`, since Claude Code locks a kept agent worktree. Then `git worktree remove '<path>'`, and `git branch -d '<the branch it started on>'` only when that branch is `worktree-<the path's last segment>`: any other branch is kept and named in the `done` entry. Never with `--force`
 5. Close-out item 3. The `done` entry adds `Worktree: removed`, or `Worktree: kept - <the reason or the refusal>`. The part report names a kept one
 
 ## Conflict
