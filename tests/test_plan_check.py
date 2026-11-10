@@ -416,6 +416,29 @@ class StatusTest(PlanCheckTest):
                 self.assertEqual(code, 2, output)
                 self.assertIn("--chains needs --rolling", output)
 
+    def test_cap_limits_the_rolling_batch(self):
+        plan_dir = self.plan({"plan.md": phase_text(self.disjoint_leaves(6))})
+        cases = (((), "1.1 1.2 1.3 1.4"), (("--running", "1.1,1.2"), "1.3 1.4"), (("--running", "1.1,1.2,1.3,1.4"), "none"))
+        for extra, batch in cases:
+            with self.subTest(extra=extra):
+                code, output = self.run_script("status", plan_dir, "--rolling", "--cap", "4", *extra)
+                self.assertEqual(code, 0, output)
+                self.assertIn(f"batch: {batch}\n", output)
+
+    def test_cap_needs_rolling_and_stays_within_ten(self):
+        plan_dir = self.plan({"plan.md": phase_text(self.disjoint_leaves(2))})
+        cases = (
+            ("status", ("--cap", "3"), "--cap needs --rolling"),
+            ("status", ("--rolling", "--cap", "0"), "--cap takes 1 to 10"),
+            ("status", ("--rolling", "--cap", "11"), "--cap takes 1 to 10"),
+            ("shape", ("--cap", "3"), "shape takes no --running, --rolling, --chains, or --cap"),
+        )
+        for command, extra, message in cases:
+            with self.subTest(command=command, extra=extra):
+                code, output = self.run_script(command, plan_dir, *extra)
+                self.assertEqual(code, 2, output)
+                self.assertIn(message, output)
+
     def test_status_without_chains_prints_no_chain_line(self):
         plan_dir = self.plan({"plan.md": phase_text([leaf("1.1"), *self.chain_of(["2.1", "2.2", "2.3"])])})
         _, with_chains = self.run_script("status", plan_dir, "--rolling", "--chains")
@@ -727,6 +750,58 @@ class DependsOnTest(PlanCheckTest):
         files = {"phase-1-a.md": phase_text([leaf("1.1", done=True)]), "progress-notes.md": self.SHIPPED_FIRST}
         self.assertIn("phase 1  phase-1-a.md  complete, not shipped  1/1", self.status_output(files))
 
+    BRANCH_FIRST = "## Phase started — phase 1 — branch feat/x\n"
+    AT_SHIP_FIRST = BRANCH_FIRST + "## Ship started — phase 1\n"
+
+    def depends_on(self, number, leaves, depends_on):
+        return phase_text(leaves, number=number).replace("## Tasks", f"**Depends on**: {depends_on}\n\n## Tasks")
+
+    def test_phase_waiting_only_on_a_phase_at_ship_is_stackable(self):
+        files = {"phase-1-a.md": phase_text([leaf("1.1", done=True)]), "phase-2-b.md": self.depends_on(2, [leaf("1.1")], "1"), "progress.md": self.AT_SHIP_FIRST}
+        plan_dir = self.plan(files)
+        for extra in ((), ("--phase", "1")):
+            with self.subTest(extra=extra):
+                code, output = self.run_script("status", plan_dir, *extra)
+                self.assertEqual(code, 0, output)
+                self.assertIn("phase 1  phase-1-a.md  ship started  1/1\n", output)
+                self.assertIn("stackable: 2 on 1\ncurrent: phase 1  phase-1-a.md\nstate: ship-resume\n", output)
+                self.assertNotIn("runnable:", output)
+
+    def test_no_stackable_line_before_ship_started(self):
+        cases = (("open", [leaf("1.1")]), ("complete", [leaf("1.1", done=True)]))
+        for label, first_leaves in cases:
+            with self.subTest(phase_1=label):
+                files = {"phase-1-a.md": phase_text(first_leaves), "phase-2-b.md": self.depends_on(2, [leaf("1.1")], "1"), "progress.md": self.BRANCH_FIRST}
+                self.assertNotIn("stackable:", self.status_output(files))
+
+    def test_second_unshipped_dependency_blocks_stacking(self):
+        files = {
+            "phase-1-a.md": phase_text([leaf("1.1", done=True)]),
+            "phase-2-b.md": self.depends_on(2, [leaf("1.1")], "1"),
+            "phase-3-c.md": self.depends_on(3, [leaf("1.1")], "1, 2"),
+            "progress.md": self.AT_SHIP_FIRST,
+        }
+        output = self.status_output(files)
+        self.assertIn("stackable: 2 on 1\n", output)
+        self.assertNotIn("3 on", output)
+
+    def test_outline_or_started_phase_is_not_stackable(self):
+        cases = (
+            ("outline", self.outline(2, "1"), self.AT_SHIP_FIRST),
+            ("started", self.depends_on(2, [leaf("1.1")], "1"), self.AT_SHIP_FIRST + "## Phase started — phase 2 — branch feat/y\n"),
+        )
+        for label, second, ledger in cases:
+            with self.subTest(phase_2=label):
+                files = {"phase-1-a.md": phase_text([leaf("1.1", done=True)]), "phase-2-b.md": second, "progress.md": ledger}
+                self.assertNotIn("stackable:", self.status_output(files))
+
+    def test_shipped_dependency_ends_stacking(self):
+        ledger = self.AT_SHIP_FIRST + "## Shipped — phase 1 — pushed — abc1234\n"
+        files = {"phase-1-a.md": phase_text([leaf("1.1", done=True)]), "phase-2-b.md": self.depends_on(2, [leaf("1.1")], "1"), "progress.md": ledger}
+        output = self.status_output(files)
+        self.assertNotIn("stackable:", output)
+        self.assertIn("current: phase 2", output)
+
     def test_status_can_name_a_phase(self):
         files = {"phase-1-a.md": phase_text([leaf("1.1")]), "phase-2-b.md": phase_text([leaf("1.1")], number=2).replace("## Tasks", "**Depends on**: none\n\n## Tasks")}
         code, output = self.run_script("status", self.plan(files), "--phase", "2")
@@ -913,7 +988,7 @@ class ShapeTest(PlanCheckTest):
             with self.subTest(extra=extra):
                 code, output = self.run_script("shape", plan_dir, *extra)
                 self.assertEqual(code, 2, output)
-                self.assertIn("shape takes no --running, --rolling, or --chains", output)
+                self.assertIn("shape takes no --running, --rolling, --chains, or --cap", output)
 
 
 class ContractAndBlindTestLintTest(PlanCheckTest):

@@ -535,6 +535,24 @@ def runnable_phases(phases, ledger):
     ]
 
 
+def is_at_ship(phase, ledger):
+    if phase is None or phase.outline or not phase.is_complete():
+        return False
+    return phase.number in ledger.ship_started and phase.number not in ledger.shipped
+
+
+def stackable_pairs(phases, ledger):
+    by_number = {phase.number: phase for phase in phases}
+    pairs = []
+    for phase in phases:
+        if phase.outline or phase.number in ledger.branches or phase.number in ledger.shipped:
+            continue
+        unshipped = sorted({number for number in needed_phases(phase, phases) if number not in ledger.shipped})
+        if len(unshipped) == 1 and is_at_ship(by_number.get(unshipped[0]), ledger):
+            pairs.append((phase.number, unshipped[0]))
+    return pairs
+
+
 def is_glob(path):
     return "*" in path or "?" in path
 
@@ -912,7 +930,7 @@ def run_part_lines(phase, ledger, running, writer_cap, repo_root, show_chains=Fa
     return lines
 
 
-def status(plan_dir, only=None, running_ids=(), rolling=False, show_chains=False):
+def status(plan_dir, only=None, running_ids=(), rolling=False, show_chains=False, rolling_cap=WRITER_CAP):
     phases = load_phases(plan_dir)
     ledger = read_ledger(plan_dir)
     repo_root = find_repo_root(plan_dir)
@@ -923,6 +941,9 @@ def status(plan_dir, only=None, running_ids=(), rolling=False, show_chains=False
     runnable = runnable_phases(phases, ledger)
     if len(runnable) > 1:
         lines.append("runnable: " + " ".join(str(number) for number in runnable))
+    stackable = stackable_pairs(phases, ledger)
+    if stackable:
+        lines.append("stackable: " + ", ".join(f"{stacked} on {base}" for stacked, base in stackable))
     candidates = [phase for phase in phases if only is None or phase.number == only]
     phase = next((phase for phase in candidates if is_current(phase, ledger)), None)
     running = running_leaves(phase, running_ids)
@@ -933,7 +954,7 @@ def status(plan_dir, only=None, running_ids=(), rolling=False, show_chains=False
     lines.append(f"current: phase {phase.number}  {phase.path.name}")
     lines.append(f"state: {state}")
     if state == "run-part":
-        writer_cap = WRITER_CAP if rolling else BATCH_CAP
+        writer_cap = rolling_cap if rolling else BATCH_CAP
         lines.extend(run_part_lines(phase, ledger, running, writer_cap, repo_root, show_chains))
     elif state == "ship-resume":
         lines.append(f"branch: {ledger.branches.get(phase.number)}")
@@ -1029,13 +1050,19 @@ def main(argv):
     parser.add_argument("--running", type=leaf_id_list, help="status: comma-separated IDs of tasks in flight: writing, under review, or in a fix round, as in 2.1,2.3")
     parser.add_argument("--rolling", action="store_true", help=f"status: allow up to {WRITER_CAP} writers at once instead of a batch of {BATCH_CAP}")
     parser.add_argument("--chains", action="store_true", help=f"status, with --rolling: after the batch line, print a `chain:` line for each batch task that heads a chain of up to {CHAIN_CAP} same-file tasks; a chain's tasks go to one writer, and each counts as a task in flight in --running")
+    parser.add_argument("--cap", type=int, metavar="N", help=f"status, with --rolling: at most N tasks in flight, 1 to {WRITER_CAP}, when two phases share the ten slots")
     args = parser.parse_args(argv[1:])
     if (args.command == "overlap") != (len(args.phases) == 2):
         parser.error("overlap takes two phase numbers, and only overlap takes them")
-    if args.command == "shape" and (args.running is not None or args.rolling or args.chains):
-        parser.error("shape takes no --running, --rolling, or --chains")
+    if args.command == "shape" and (args.running is not None or args.rolling or args.chains or args.cap is not None):
+        parser.error("shape takes no --running, --rolling, --chains, or --cap")
     if args.chains and not args.rolling:
         parser.error("--chains needs --rolling")
+    if args.cap is not None and not args.rolling:
+        parser.error("--cap needs --rolling")
+    if args.cap is not None and not 1 <= args.cap <= WRITER_CAP:
+        parser.error(f"--cap takes 1 to {WRITER_CAP}")
+    rolling_cap = WRITER_CAP if args.cap is None else args.cap
     try:
         if args.command == "lint":
             phases = load_phases(args.plan_dir)
@@ -1052,7 +1079,7 @@ def main(argv):
         if args.command == "shape":
             print(shape(args.plan_dir, args.phase))
             return 0
-        print("\n".join(status(args.plan_dir, args.phase, args.running or [], args.rolling, args.chains)))
+        print("\n".join(status(args.plan_dir, args.phase, args.running or [], args.rolling, args.chains, rolling_cap)))
         return 0
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
