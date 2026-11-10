@@ -68,6 +68,10 @@ jobs:
       - name: Audit the shared skills
         run: python3 "$SANDBOX_HOME/.agents/skills/writing-for-agents/scripts/check_skills.py"
 
+      # Rendered tree only: chezmoi runs a source file named run_* as a script and never installs it.
+      - name: Load the plan checker as installed
+        run: python3 "$SANDBOX_HOME/.agents/skills/implementation-plan-creator/scripts/plan_check.py" --help > /dev/null
+
       - name: Run the unit tests
         run: python3 -m unittest discover -s tests -v
 

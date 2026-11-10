@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Optional
 
 import ledger_counts
-import run_times
+import phase_times
 
 PART_LEAF_CAP = 10
 BATCH_CAP = 3
@@ -1055,8 +1055,8 @@ def shape(plan_dir, only=None):
 def mark(plan_dir, events):
     phase_numbers = {phase.number for phase in load_phases(plan_dir)}
     now = datetime.now(timezone.utc)
-    lines = run_times.append_marks(plan_dir, events, phase_numbers, now)
-    return f"marked {len(lines)} at {now.strftime(run_times.TIME_FORMAT)}"
+    lines = phase_times.append_marks(plan_dir, events, phase_numbers, now)
+    return f"marked {len(lines)} at {now.strftime(phase_times.TIME_FORMAT)}"
 
 
 def time_lines(times, closed):
@@ -1125,7 +1125,7 @@ def numbers(plan_dir, only=None):
             raise ValueError(f"no phase {only}")
     ledger = read_ledger(plan_dir)
     counts = ledger_counts.ledger_counts(ledger_lines(plan_dir))
-    times = run_times.time_numbers(plan_dir)
+    times = phase_times.time_numbers(plan_dir)
     lines = []
     for phase in phases:
         lines.append(phase_summary(phase, ledger))
@@ -1173,7 +1173,7 @@ def main(argv):
     ))
     parser.add_argument("plan_dir", type=Path)
     parser.add_argument("arguments", nargs="*", help=(
-        f"overlap: the two phase numbers; mark: one or more events, each {run_times.EVENT_SHAPE}"
+        f"overlap: the two phase numbers; mark: one or more events, each {phase_times.EVENT_SHAPE}"
     ))
     parser.add_argument("--phase", type=int, help="status: report this phase instead of the first open one; shape and numbers: report this phase only")
     parser.add_argument("--running", type=leaf_id_list, help="status: comma-separated IDs of tasks in flight: writing, under review, or in a fix round, as in 2.1,2.3")

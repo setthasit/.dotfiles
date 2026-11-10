@@ -179,6 +179,7 @@ python3 .github/scripts/render-home.py "$ci/home"
 python3 .github/scripts/check-approvals.py "$ci/home"
 python3 .github/scripts/check-claude.py "$ci/home"
 python3 "$ci/home/.agents/skills/writing-for-agents/scripts/check_skills.py"
+python3 "$ci/home/.agents/skills/implementation-plan-creator/scripts/plan_check.py" --help > /dev/null
 claude plugin test "$ci/home/.claude/mods/plan-band"
 claude plugin test "$ci/home/.claude/mods/meter"
 rm -rf "$ci"

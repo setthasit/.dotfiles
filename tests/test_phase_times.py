@@ -7,17 +7,17 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "home/dot_agents/skills/implementation-plan-creator/scripts/run_times.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "home/dot_agents/skills/implementation-plan-creator/scripts/phase_times.py"
 
 
-def load_run_times():
-    spec = importlib.util.spec_from_file_location("run_times", SCRIPT)
+def load_phase_times():
+    spec = importlib.util.spec_from_file_location("phase_times", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-RUN_TIMES = load_run_times()
+PHASE_TIMES = load_phase_times()
 START = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
 
 
@@ -41,12 +41,12 @@ class RunTimesTest(unittest.TestCase):
     def numbers_for(self, lines, phase=1):
         plan_dir = self.temp_dir()
         self.write_log(plan_dir, phase, lines)
-        return RUN_TIMES.time_numbers(plan_dir)[phase]
+        return PHASE_TIMES.time_numbers(plan_dir)[phase]
 
     def assert_refused(self, events, message, phase_numbers=(1, 2)):
         plan_dir = self.temp_dir()
         with self.assertRaisesRegex(ValueError, message):
-            RUN_TIMES.append_marks(plan_dir, events, phase_numbers, START)
+            PHASE_TIMES.append_marks(plan_dir, events, phase_numbers, START)
         self.assertEqual(list(plan_dir.iterdir()), [])
 
 
@@ -54,8 +54,8 @@ class AppendMarksTest(RunTimesTest):
     def test_append_writes_ends_before_starts_at_the_given_time(self):
         plan_dir = self.temp_dir()
         now = datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
-        lines = RUN_TIMES.append_marks(plan_dir, ["start:writer:1/1.2", "end:writer:1/1.1", "start:other:1/cleanup"], [1], now)
-        RUN_TIMES.append_marks(plan_dir, ["end:other:1/cleanup"], [1], now + timedelta(minutes=1))
+        lines = PHASE_TIMES.append_marks(plan_dir, ["start:writer:1/1.2", "end:writer:1/1.1", "start:other:1/cleanup"], [1], now)
+        PHASE_TIMES.append_marks(plan_dir, ["end:other:1/cleanup"], [1], now + timedelta(minutes=1))
 
         self.assertEqual(lines, [
             "2026-01-02T03:04:05Z end writer 1/1.1",
@@ -69,10 +69,10 @@ class AppendMarksTest(RunTimesTest):
     def test_append_converts_an_aware_time_to_utc_and_refuses_a_naive_one(self):
         plan_dir = self.temp_dir()
         bangkok = timezone(timedelta(hours=7))
-        lines = RUN_TIMES.append_marks(plan_dir, ["start:other:1/setup"], [1], datetime(2026, 1, 1, 16, 0, tzinfo=bangkok))
+        lines = PHASE_TIMES.append_marks(plan_dir, ["start:other:1/setup"], [1], datetime(2026, 1, 1, 16, 0, tzinfo=bangkok))
         self.assertEqual(lines, ["2026-01-01T09:00:00Z start other 1/setup"])
         with self.assertRaisesRegex(ValueError, "aware time"):
-            RUN_TIMES.append_marks(plan_dir, ["end:other:1/setup"], [1], datetime(2026, 1, 1, 9, 5))
+            PHASE_TIMES.append_marks(plan_dir, ["end:other:1/setup"], [1], datetime(2026, 1, 1, 9, 5))
 
     def test_append_refuses_a_malformed_event(self):
         for event in ["start:writer", "begin:writer:1/1.1", "start:judge:1/1.1", "start:writer:1/../x", "start:writer:x/1.1", "start:writer:1/notes", ""]:
@@ -86,10 +86,10 @@ class AppendMarksTest(RunTimesTest):
         self.assert_refused(["end:writer:1/1.1", "start:writer:2/2.1"], "phases 1, 2; one call marks one phase")
 
     def test_append_refuses_more_events_than_the_cap(self):
-        cap = RUN_TIMES.MARK_EVENT_CAP
+        cap = PHASE_TIMES.MARK_EVENT_CAP
         self.assert_refused([], "1 to 40 events, got 0")
         self.assert_refused(["start:other:1/part"] * (cap + 1), f"1 to 40 events, got {cap + 1}")
-        lines = RUN_TIMES.append_marks(self.temp_dir(), ["start:other:1/part"] * cap, [1], START)
+        lines = PHASE_TIMES.append_marks(self.temp_dir(), ["start:other:1/part"] * cap, [1], START)
         self.assertEqual(len(lines), cap)
 
     def test_append_refuses_a_symlinked_log(self):
@@ -102,7 +102,7 @@ class AppendMarksTest(RunTimesTest):
                 plan_dir = self.temp_dir()
                 (plan_dir / "times-phase-1.log").symlink_to(link_target)
                 with self.assertRaisesRegex(ValueError, "symlink or not a regular file"):
-                    RUN_TIMES.append_marks(plan_dir, ["start:writer:1/1.1"], [1], START)
+                    PHASE_TIMES.append_marks(plan_dir, ["start:writer:1/1.1"], [1], START)
                 self.assertTrue((plan_dir / "times-phase-1.log").is_symlink())
         self.assertEqual(target.read_text(encoding="utf-8"), "kept\n")
         self.assertFalse(missing.exists())
@@ -113,7 +113,7 @@ class AppendMarksTest(RunTimesTest):
                 plan_dir = self.temp_dir()
                 make(plan_dir / "times-phase-1.log")
                 with self.assertRaisesRegex(ValueError, "symlink or not a regular file"):
-                    RUN_TIMES.append_marks(plan_dir, ["start:writer:1/1.1"], [1], START)
+                    PHASE_TIMES.append_marks(plan_dir, ["start:writer:1/1.1"], [1], START)
 
 
 class TimeNumbersTest(RunTimesTest):
@@ -149,12 +149,12 @@ class TimeNumbersTest(RunTimesTest):
         linked = self.temp_dir()
         (linked / "times-phase-1.log").symlink_to(target)
         oversized = self.temp_dir()
-        (oversized / "times-phase-2.log").write_bytes(b"x" * (RUN_TIMES.MAX_LOG_BYTES + 1))
+        (oversized / "times-phase-2.log").write_bytes(b"x" * (PHASE_TIMES.MAX_LOG_BYTES + 1))
         fifo = self.temp_dir()
         os.mkfifo(fifo / "times-phase-3.log")
         for plan_dir, message in [(linked, "times-phase-1.log is a symlink"), (oversized, "times-phase-2.log is over 1000000 bytes"), (fifo, "times-phase-3.log is a symlink or not a regular file")]:
             with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
-                RUN_TIMES.time_numbers(plan_dir)
+                PHASE_TIMES.time_numbers(plan_dir)
 
     def test_gap_under_two_minutes_is_busy(self):
         numbers = self.numbers_for([*span(0, 10, "1/1.1"), *span(11, 20, "1/1.2", "other")])
@@ -183,14 +183,14 @@ class TimeNumbersTest(RunTimesTest):
         plan_dir = self.temp_dir()
         self.write_log(plan_dir, 1, span(0, 60, "1/1.1"))
         self.write_log(plan_dir, 2, span(40, 100, "2/2.1"))
-        numbers = RUN_TIMES.time_numbers(plan_dir)
+        numbers = PHASE_TIMES.time_numbers(plan_dir)
         self.assertEqual((numbers[1].active_minutes, numbers[2].active_minutes), (50.0, 50.0))
 
     def test_a_zero_length_span_adds_no_busy_time(self):
         plan_dir = self.temp_dir()
         self.write_log(plan_dir, 1, [*span(0, 0, "1/1.1"), *span(10, 20, "1/1.2")])
         self.write_log(plan_dir, 2, span(30, 90, "2/2.1"))
-        numbers = RUN_TIMES.time_numbers(plan_dir)
+        numbers = PHASE_TIMES.time_numbers(plan_dir)
         self.assertEqual(numbers[1].active_minutes, 10.0)
         self.assertEqual((numbers[1].idle_gaps, numbers[1].idle_minutes), (1, 10.0))
         self.assertEqual(numbers[2].active_minutes, 60.0)
@@ -199,9 +199,9 @@ class TimeNumbersTest(RunTimesTest):
         plan_dir = self.temp_dir()
         self.write_log(plan_dir, 2, span(0, 10, "2/2.1"))
         (plan_dir / "times-phase-notes.log").write_text("ignored\n", encoding="utf-8")
-        numbers = RUN_TIMES.time_numbers(plan_dir)
+        numbers = PHASE_TIMES.time_numbers(plan_dir)
         self.assertEqual(list(numbers), [2])
-        self.assertEqual(RUN_TIMES.time_numbers(self.temp_dir()), {})
+        self.assertEqual(PHASE_TIMES.time_numbers(self.temp_dir()), {})
 
 
 if __name__ == "__main__":
