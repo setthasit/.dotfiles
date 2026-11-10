@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Writer stop gate. Runs a checkout's own .agents/writer-checks.sh on the files a
-# writer changed and sends a failure back with exit 2. The script is repo code, so
-# it runs only in the main checkout of a repo listed in ~/.config/ai/writer-checks.allow
-# or in a worktree git lists for that repo at <main>/.claude/worktrees/<name>.
-# `--status [dir]` prints the gate's answer and runs no check.
+# Writer stop gate. Runs a checkout's own .agents/writer-checks.sh on the files a writer
+# changed, counting a detached task worktree's commits that no branch holds, and sends a
+# failure back with exit 2. The script is repo code, so it runs only in the main checkout
+# of a repo listed in ~/.config/ai/writer-checks.allow or in a worktree git lists for that
+# repo at <main>/.claude/worktrees/<name>. `--status [dir]` prints the gate's answer only.
 set -uo pipefail
 unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR
 
@@ -92,6 +92,21 @@ gate() {
   fi
 }
 
+# Takes the top and main a passing gate set: only a linked worktree's top differs from main.
+is_detached_task_worktree() {
+  local top=$1 main=$2
+  [ "$top" != "$main" ] && ! git -C "$top" symbolic-ref -q HEAD >/dev/null
+}
+
+changed_files() {
+  local top=$1 main=$2
+  git -C "$top" diff --name-only HEAD
+  git -C "$top" ls-files --others --exclude-standard
+  if is_detached_task_worktree "$top" "$main"; then
+    git -C "$top" log --name-only --format= HEAD --not --branches
+  fi
+}
+
 if [ "${1:-}" = --status ]; then
   if gate "${2:-$PWD}"; then
     echo "on: $main"
@@ -108,10 +123,7 @@ cwd=$(jq -r '.cwd // empty' <<<"$input")
 [ -n "$cwd" ] || exit 0
 gate "$cwd" || exit 0
 
-files=$({
-  git -C "$top" diff --name-only HEAD
-  git -C "$top" ls-files --others --exclude-standard
-} | sort -u)
+files=$(changed_files "$top" "$main" | sort -u)
 [ -n "$files" ] || exit 0
 
 output=$(cd "$top" && printf '%s\n' "$files" | timeout 540 "$top/$checks" 2>&1)

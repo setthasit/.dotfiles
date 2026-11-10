@@ -52,6 +52,29 @@ class WriterChecksTest(unittest.TestCase):
         repo = repo or self.repo
         return self.add_worktree(repo, repo / ".claude/worktrees" / name, name)
 
+    def task_worktree(self, name):
+        path = self.repo / ".claude/worktrees" / name
+        self.git(self.repo, "worktree", "add", "-q", "--detach", str(path))
+        return path
+
+    def commit(self, checkout, *names):
+        for name in names:
+            path = checkout / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"{name}\n")
+        self.git(checkout, "add", "--", *names)
+        self.git(checkout, "commit", "-q", "-m", "change")
+
+    def commit_checks(self, body):
+        self.add_checks(body)
+        self.git(self.repo, "add", "--", ".agents/writer-checks.sh")
+        self.git(self.repo, "commit", "-q", "-m", "checks")
+
+    def checked_files(self, cwd):
+        result = self.run_hook(cwd=cwd)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return self.log.read_text().splitlines()
+
     def worktree_records(self, repo):
         listing = self.git(repo, "worktree", "list", "--porcelain", "-z")
         return [field.removeprefix("worktree ") for field in listing.split("\0")
@@ -142,6 +165,43 @@ class WriterChecksTest(unittest.TestCase):
         self.assertEqual(failed.returncode, 2)
         self.assertIn("Writer checks failed (exit 1): .agents/writer-checks.sh", failed.stderr)
         self.assertIn("FAIL test_cart_total", failed.stderr)
+
+    def test_task_worktree_checks_get_its_committed_files(self):
+        self.allow()
+        self.commit_checks(PASSING_CHECKS)
+        task = self.task_worktree("t")
+        self.commit(task, "a.txt", "docs/a b.txt")
+        (task / "b.txt").write_text("b\n")
+
+        self.assertEqual(self.checked_files(task), ["a.txt", "b.txt", "docs/a b.txt"])
+
+    def test_lane_on_a_branch_keeps_its_uncommitted_files_only(self):
+        self.allow()
+        self.commit_checks(PASSING_CHECKS)
+        lane = self.lane("agent-a1")
+        self.commit(lane, "a.txt")
+        (lane / "b.txt").write_text("b\n")
+
+        self.assertEqual(self.checked_files(lane), ["b.txt"])
+
+    def test_detached_main_checkout_keeps_its_uncommitted_files_only(self):
+        self.allow()
+        self.commit_checks(PASSING_CHECKS)
+        self.git(self.repo, "checkout", "-q", "--detach")
+        self.commit(self.repo, "a.txt")
+
+        self.assertEqual(self.checked_files(self.repo), ["cart.py"])
+
+    def test_clean_task_worktree_with_no_own_commits_lets_the_writer_stop(self):
+        self.allow()
+        self.commit_checks(FAILING_CHECKS)
+        self.assert_runs_nothing(self.task_worktree("t"))
+
+    def test_detached_worktree_of_an_unlisted_repo_runs_nothing(self):
+        self.commit_checks(FAILING_CHECKS)
+        task = self.task_worktree("t")
+        self.commit(task, "a.txt")
+        self.assert_runs_nothing(task)
 
     def test_listed_submodule_runs_its_checks(self):
         upstream = self.tmp / "upstream"
@@ -283,16 +343,20 @@ class WriterChecksTest(unittest.TestCase):
         before = (self.allow_list.read_bytes(), self.allow_list.stat().st_mtime_ns)
         lane = self.lane("agent-a1")
         self.add_checks(PASSING_CHECKS, lane)
-        self.add_checks(FAILING_CHECKS)
+        self.commit_checks(FAILING_CHECKS)
+        task = self.task_worktree("t")
+        self.commit(task, "a.txt")
         unlisted = self.tmp / "unlisted"
         self.make_repo(unlisted)
 
         self.run_hook()
         self.run_hook(stop_hook_active=True)
         self.run_hook(cwd=lane)
+        self.run_hook(cwd=task)
         self.run_hook(cwd=unlisted)
         self.status(self.repo)
         self.status(lane)
+        self.status(task)
         self.status(unlisted)
         self.status(self.tmp)
 
