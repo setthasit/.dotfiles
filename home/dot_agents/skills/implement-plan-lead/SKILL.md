@@ -121,7 +121,7 @@ Stop, leave the tree clean or a `[AI] wip checkpoint` commit, keep every task wo
 
 ## Final report
 
-At most 25 lines, plus one line per phase for its craft budget, and a push notification when the host offers one:
+At most 25 lines, plus one line per phase for its craft budget, and a push notification when the host offers one. Its last line names `python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py numbers <plan dir>`, which prints each phase's run numbers. Above it:
 
 - Each phase: PR URL, merge commit, tasks closed, and for a stacked phase its base phase or `stopped: phase [N] did not ship`
 - Each ruling that changed scope or chose between real options, one line each

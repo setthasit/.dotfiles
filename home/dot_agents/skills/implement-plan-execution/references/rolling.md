@@ -39,6 +39,18 @@ Every `status` call in rolling mode carries `--rolling`, the part's first dispat
 
 No VERIFY runs per task or per fix round: the writer checks hook covers each writer. The part check's full-suite run, by the Part boundary in `references/ship.md`, starts only after the part's cleanup closes, by `references/cleanup.md`, or after the part's last close-out when the queue is empty, with no writer running. The phase's last part goes to the ship the same way.
 
+## Run times
+
+Each turn that acts on a report, or spawns or messages a subagent, runs one `mark` call: in the message that sends its spawns and messages, or beside its first command when it sends none. The script writes the time, so never write one yourself.
+
+```
+python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py mark <plan dir> <event> ...
+```
+
+Events: `end:<kind>:<scope>` for each report the turn acts on, then `start:<kind>:<scope>` for each spawn or message it sends. Kind `writer` covers a Writer row of the **Role → agent** table, the cleanup writer, and a writer messaged for a fix round, a send-back, CHAIN NEXT, a conflict, or a missing line. Kind `other` covers every other agent. Scope, with [N] the phase: `[N]/[task ID]` for an agent working on one task, else `[N]/part` at a part check, `[N]/cleanup`, or `[N]/ship`.
+
+The first time you read this file in a session, mark `start:other:[N]/setup`, and the first dispatch's call adds `end:other:[N]/setup`. Never mark a message to your lead, or an agent an earlier session spawned.
+
 ## Resume
 
 The **Resume** rules in `SKILL.md` apply as written. A resumed session has nothing in flight, so its first `status --rolling` call carries no `--running`.
