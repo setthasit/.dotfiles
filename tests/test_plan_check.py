@@ -423,8 +423,32 @@ class RepoBoundaryTest(PlanCheckTest):
                 self.assertEqual(code, 1, output)
                 self.assertIn(f"1.1 `Files:` path {path} resolves outside the repo through a symlink", output)
 
+    def assert_escape_is_never_ready(self, path, problem):
+        plan_dir = self.repo_plan({"plan.md": phase_text([leaf("1.1", files=f"modify `{path}`"), leaf("1.2")])})
+        code, output = self.run_script("lint", plan_dir)
+        self.assertEqual(code, 1, output)
+        self.assertIn(f"1.1 `Files:` path {path} {problem}", output)
+        code, output = self.run_script("status", plan_dir)
+        self.assertEqual(code, 0, output)
+        self.assertIn("ready: 1.2\n", output)
+
+    def test_files_glob_climbing_out_around_its_wildcard_fails(self):
+        for path in ("*/../../x", "src/*/../../../x", "a/**/../../x", "**/../x", "src/?/../../../*.py"):
+            with self.subTest(path=path):
+                self.assert_escape_is_never_ready(path, "leaves the repo: write it repo-relative")
+
+    def test_files_path_through_a_symlinked_dir_then_dotdot_fails(self):
+        for path in ("out/../x", "out/../x/a.py", "out/../*.py", "out/./../x", "**/out/../x", "*/../out/../x", "src/**/../out/../x"):
+            with self.subTest(path=path):
+                self.assert_escape_is_never_ready(path, "resolves outside the repo through a symlink")
+
+    def test_files_path_starting_with_home_variable_fails(self):
+        for path in ("$HOME/x", "${HOME}/.zshrc", "$HOME/notes/*.md"):
+            with self.subTest(path=path):
+                self.assert_escape_is_never_ready(path, "leaves the repo: write it repo-relative")
+
     def test_files_path_through_a_symlink_inside_the_repo_passes(self):
-        for path in ("inner/a.py", "src/*.py", "new/a.py"):
+        for path in ("inner/a.py", "src/*.py", "new/a.py", "a/../b", "inner/../src/a.py", "src/*/../a.py", "src/**/*.py", "src/**/../a.py"):
             with self.subTest(path=path):
                 plan_dir = self.repo_plan({"plan.md": phase_text([leaf("1.1", files=f"modify `{path}`")])})
                 self.assertEqual(self.run_script("lint", plan_dir), (0, "clean\n"))

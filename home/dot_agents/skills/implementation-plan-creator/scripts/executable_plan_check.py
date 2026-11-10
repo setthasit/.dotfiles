@@ -427,16 +427,57 @@ def find_repo_root(plan_dir):
     return Path(result.stdout.strip()).resolve()
 
 
+def split_at_wildcard(path):
+    segments = path.split("/")
+    for index, segment in enumerate(segments):
+        if is_glob(segment):
+            return segments[:index], segments[index:]
+    return segments, []
+
+
+def climbs_above_start(segments, depth=0):
+    for segment in segments:
+        if segment == os.pardir:
+            depth -= 1
+            if depth < 0:
+                return True
+        elif segment not in ("", os.curdir, "**"):
+            depth += 1
+    return False
+
+
 def is_written_outside_repo(path):
-    return os.path.isabs(path) or path.startswith("~") or path.split(os.sep)[0] == os.pardir
+    target = os.path.normpath(path)
+    return os.path.isabs(target) or target.startswith(("~", "$HOME", "${HOME}")) or climbs_above_start(path.split("/"))
+
+
+def without_wildcard_steps(segments):
+    kept = []
+    for segment in segments:
+        if segment == "**":
+            continue
+        if segment == os.pardir and kept and is_glob(kept[-1]):
+            kept.pop()
+        else:
+            kept.append(segment)
+    return kept
+
+
+def escapes_through_symlink(path, repo_root):
+    literal, wildcard_part = split_at_wildcard(path)
+    resolved = repo_root.joinpath(*literal).resolve()
+    if not resolved.is_relative_to(repo_root):
+        return True
+    if not repo_root.joinpath(*without_wildcard_steps(path.split("/"))).resolve().is_relative_to(repo_root):
+        return True
+    return climbs_above_start(wildcard_part, len(resolved.relative_to(repo_root).parts))
 
 
 def repo_escape_problem(path, repo_root):
     path = LINE_SUFFIX.sub("", path)
-    target = os.path.normpath(literal_directory(path) if is_glob(path) else path)
-    if is_written_outside_repo(target):
+    if is_written_outside_repo(path):
         return "leaves the repo: write it repo-relative"
-    if repo_root is not None and not (repo_root / target).resolve().is_relative_to(repo_root):
+    if repo_root is not None and escapes_through_symlink(path, repo_root):
         return "resolves outside the repo through a symlink"
     return None
 
