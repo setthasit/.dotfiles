@@ -75,6 +75,8 @@ git branch -d <the worktree's starting branch>
 
 The spawn's result names the worktree and its starting branch. `remove` deletes every ignored file, the plan copy included, so run it only after `rsync` exits 0. `rsync` fails → stop here and keep the worktree. Skip `unlock` when `git worktree list` does not show the worktree as `locked`. `remove` or `branch -d` refuses → leave it, and name it in the final report. Never force either.
 
+Bring back removes the lane's own worktree only. The task worktrees its coordinator makes sit beside it under `<main root>/.claude/worktrees/`, because a worktree agent's own worktree spawn lands there: each is that coordinator's to integrate and remove, never the lead's.
+
 ## 5. Ship a lane
 
 Run **PR lookup** and **Ship** from the main checkout, which stays on the base branch. In **PR lookup**, skip `git checkout <branch>`, and read HEAD with `git -C <worktree> rev-parse HEAD` and `git -C <worktree> merge-base --is-ancestor`. The lanes ship in the order their `SHIP` reports arrive, and only one lane is between steps 4 and 7 at a time.
@@ -93,9 +95,9 @@ Step 7 done → **Bring back**.
 
 ## 6. Stop and resume
 
-**Stop the run** → message each running coordinator to finish its current commit and report. Keep every worktree, and name each one with its branch in the final report.
+**Stop the run** → message each running coordinator to finish its current commit and report. Keep every worktree, and name each lane with its branch, and each task worktree with its path and task, in the final report.
 
-After an interruption, `git worktree list` names the lanes, and `.claude/` in `git status` is those worktrees. For each lane with no running coordinator:
+After an interruption, `git worktree list` names the lanes and any task worktrees, and `.claude/` in `git status` is those worktrees. A lane is only a worktree whose `<worktree plan dir>` holds `plan.md` or a `phase-*.md`, because a task worktree's copy holds only `reports/` and `scripts/`. Every other worktree is left to the next coordinator's setup, never brought back or removed, and named in the final report. For each lane with no running coordinator:
 
 | `git -C <worktree> status --short` | Action |
 |---|---|

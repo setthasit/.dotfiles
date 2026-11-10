@@ -29,7 +29,7 @@ The run request is the user's standing approval for these, and for nothing else:
 - Approving each phase plan a planner writes
 - Answering every question a planner or coordinator raises
 - `git push -u origin <phase branch>`, `gh pr create`, and `gh pr merge` after the checks pass
-- Running independent phases in parallel in the run's own worktrees, and removing those worktrees
+- Running independent phases in parallel in the run's own worktrees, and removing those worktrees. A coordinator's task worktrees too, which it makes and removes, never by force
 
 Never `gh pr merge --admin`, never force push, never push `main`, never delete a remote branch, never file an issue.
 
@@ -108,7 +108,7 @@ Look in this order: `requirements.md`, the plan and its rulings, the design sour
 
 ## Stop the run
 
-Stop, leave the tree clean or a `[AI] wip checkpoint` commit, and send the **Final report** with the reason first, when:
+Stop, leave the tree clean or a `[AI] wip checkpoint` commit, keep every task worktree that holds work not on the phase branch, out of that commit and never removed, and send the **Final report** with the reason first, when:
 
 - an answer needs any edit to `requirements.md`
 - an action is destructive or irreversible beyond the push, PR, and merge above: a migration on shared data, deleting user work, a deploy, a release
@@ -125,4 +125,4 @@ At most 25 lines, and a push notification when the host offers one:
 - Each phase: PR URL, merge commit, tasks closed
 - Each ruling that changed scope or chose between real options, one line each
 - `## Found` items left open, and every `Unverified:` line
-- Anything left in a non-default state: a branch not merged, a checkpoint commit, a running process
+- Anything left in a non-default state: a branch not merged, a checkpoint commit, a running process, each kept task worktree with its path and task
