@@ -58,7 +58,7 @@ In pass order, in your checkout:
 
 1. `git cherry-pick --no-commit <base>..<tip>`. A conflict → **Conflict**
 2. Close-out items 1 and 2 in `SKILL.md`, with the touched paths from `git diff --name-only --no-renames <base> <tip>`, which names both sides of a rename, so the task lands as one path-scoped commit. Those names come from a writer's commits: single-quote each one in the command. A name holding a quote, a newline, or another control character stops and asks
-3. `git status --short` shows nothing outside the plan directory and `.claude/`. Otherwise stop and ask
+3. `git status --short` shows nothing outside the plan directory but the worktrees under `.claude/worktrees/`: each line `git status --short --untracked-files=all -- .claude/` prints is `?? .claude/worktrees/<name>/` for a path `git worktree list` names. Any other change, under `.claude/` too, tracked or not → stop and ask
 4. Only when `git -C '<path>' status --short` prints nothing and `git -C '<path>' rev-parse HEAD` equals the task's last reported tip, otherwise keep it with `kept - <reason>`: `git worktree unlock '<path>'` when `git worktree list --porcelain` shows it `locked`, since Claude Code locks a kept agent worktree. Then `git worktree remove '<path>'`, and `git branch -d '<the branch it started on>'` only when that branch is `worktree-<the path's last segment>`: any other branch is kept and named in the `done` entry. Never with `--force`
 5. Close-out item 3. The `done` entry adds `Worktree: removed`, or `Worktree: kept - <the reason or the refusal>`. The part report names a kept one
 
