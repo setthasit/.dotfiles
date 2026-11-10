@@ -54,6 +54,13 @@ describe('findPlanDirInCommand', () => {
     })
   })
 
+  test('reads the plan dir of a status call that lists running leaves', async () => {
+    expect(findPlanDirInCommand(`${STATUS_SCRIPT} status .plans/feature --running 2.1,2.3`)).toEqual({
+      dir: '.plans/feature',
+      cdDir: null,
+    })
+  })
+
   test('ignores a lint call and unrelated commands', async () => {
     expect(findPlanDirInCommand(`${STATUS_SCRIPT} lint .plans/feature1`)).toBe(null)
     expect(findPlanDirInCommand('git status')).toBe(null)
@@ -78,6 +85,12 @@ describe('parseStatus', () => {
       batch: ['4.1', '6.1', '6.2'],
       attention: ['lint: 26 error(s): run `plan_check.py lint` and fix the plan first'],
     })
+  })
+
+  test('reads a batch line of five leaf ids', async () => {
+    const output = 'current: phase 2  phase-2-x.md\nstate: run-part\nbatch: 2.1 2.2 2.3 2.4 2.5\n'
+
+    expect(parseStatus(output)?.batch).toEqual(['2.1', '2.2', '2.3', '2.4', '2.5'])
   })
 
   test('reads a finished plan with no current phase', async () => {
