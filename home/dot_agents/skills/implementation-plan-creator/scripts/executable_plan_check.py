@@ -502,7 +502,7 @@ class RepoWalk:
             return self.listings[directory]
         try:
             names = os.listdir(directory)
-        except OSError:
+        except (FileNotFoundError, NotADirectoryError):
             names = []
         self.entries_left -= len(names)
         if self.entries_left < 0:
@@ -532,20 +532,27 @@ class RepoWalk:
             yield directory / segment
 
     def reaches_outside(self, path):
+        segments = [segment for segment in path.split("/") if segment not in ("", os.curdir)]
         frontier = {self.root}
-        for segment in path.split("/"):
-            if segment in ("", os.curdir):
-                continue
+        for index, segment in enumerate(segments):
+            is_last = index == len(segments) - 1
             reached = set()
             for directory in frontier:
                 for candidate in self.matches(directory, segment):
                     resolved = resolved_path(candidate)
-                    if resolved is None or not resolved.is_relative_to(self.root):
+                    if resolved is None:
                         return True
-                    if resolved.is_dir():
+                    if not resolved.is_relative_to(self.root):
+                        if is_last or can_hold_a_match(resolved):
+                            return True
+                    elif resolved.is_dir():
                         reached.add(resolved)
             frontier = reached
         return False
+
+
+def can_hold_a_match(resolved):
+    return resolved.is_dir() or not resolved.exists()
 
 
 def dotdot_escapes_through_symlink(path, repo_root):
@@ -561,7 +568,10 @@ def dotdot_escapes_through_symlink(path, repo_root):
 def escapes_through_symlink(path, repo_root):
     if has_dotdot_segment(path):
         return dotdot_escapes_through_symlink(path, repo_root)
-    return RepoWalk(repo_root, GLOB_SCAN_CAP).reaches_outside(path)
+    try:
+        return RepoWalk(repo_root, GLOB_SCAN_CAP).reaches_outside(path)
+    except OSError:
+        return True
 
 
 def repo_escape_problem(path, repo_root):

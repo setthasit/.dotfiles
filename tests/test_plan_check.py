@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import os
 import subprocess
 import sys
 import tempfile
@@ -404,20 +405,52 @@ class StatusTest(PlanCheckTest):
 
 
 class RepoBoundaryTest(PlanCheckTest):
-    def repo_plan(self, files):
+    def bare_repo(self):
         root = self.temp_dir()
         repo, outside = root / "repo", root / "outside"
         (repo / "src").mkdir(parents=True)
         outside.mkdir()
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        (repo / ".plans/feature").mkdir(parents=True)
+        return repo, outside
+
+    def repo_plan(self, files):
+        repo, outside = self.bare_repo()
         (repo / "out").symlink_to(outside, target_is_directory=True)
         (repo / "inner").symlink_to(repo / "src", target_is_directory=True)
         (outside / "secret.py").write_text("", encoding="utf-8")
         (repo / "links").mkdir()
         (repo / "links/leak.py").symlink_to(outside / "secret.py")
+        return self.plan(files, repo / ".plans/feature")
+
+    def test_glob_ignores_a_file_link_out_it_cannot_match(self):
+        repo, outside = self.bare_repo()
+        (repo / "src/a.py").write_text("", encoding="utf-8")
+        (repo / ".venv/bin").mkdir(parents=True)
+        (outside / "python3").write_text("", encoding="utf-8")
+        (repo / ".venv/bin/python3").symlink_to(outside / "python3")
         plan_dir = repo / ".plans/feature"
-        plan_dir.mkdir(parents=True)
-        return self.plan(files, plan_dir)
+        for path in ("**/*.py", "**/*.md"):
+            with self.subTest(path=path):
+                self.plan({"plan.md": phase_text([leaf("1.1", files=f"modify `{path}`")])}, plan_dir)
+                self.assertEqual(self.run_script("lint", plan_dir), (0, "clean\n"))
+        for path in ("**/python3", ".venv/bin/*"):
+            with self.subTest(path=path):
+                problem = "resolves outside the repo through a symlink: write it repo-relative, not through the link"
+                self.assert_escape_is_never_ready(path, problem, plan_dir)
+
+    @unittest.skipIf(os.geteuid() == 0, "root lists any directory")
+    def test_glob_under_an_unreadable_directory_fails(self):
+        repo, outside = self.bare_repo()
+        locked = repo / "locked"
+        locked.mkdir()
+        (locked / "escape").symlink_to(outside, target_is_directory=True)
+        locked.chmod(0o311)
+        self.addCleanup(locked.chmod, 0o755)
+        for path in ("locked/*", "locked/**/x.py"):
+            with self.subTest(path=path):
+                problem = "resolves outside the repo through a symlink: write it repo-relative, not through the link"
+                self.assert_escape_is_never_ready(path, problem, repo / ".plans/feature")
 
     def test_files_path_through_a_symlink_out_fails(self):
         for path in ("out", "out/a.py", "out/*.py"):
