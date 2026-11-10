@@ -41,7 +41,7 @@ Status: outline
 
 ## Expected shape
 
-{Expected parts: 1–3. More than three → this outline is two features. Split it now.}
+{Expected parts: a count, each holding at most ten leaf tasks. A part count that hides a second feature → split the outline now.}
 
 ## Settle when detailing
 

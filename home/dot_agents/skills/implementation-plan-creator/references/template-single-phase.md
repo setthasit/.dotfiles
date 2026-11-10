@@ -32,7 +32,7 @@ Required verification: {repo commands}
 
 ## Tasks
 
-{Six leaf tasks or fewer: delete the part headings and `Ends with:` lines. More: a `### Part 1.{k}: {name}` heading with its `Ends with:` line above each group of at most six, at most three parts. The two parts below show that form only.}
+{Ten leaf tasks or fewer: delete the part headings and `Ends with:` lines. More: a `### Part 1.{k}: {name}` heading with its `Ends with:` line above each group of at most ten, in as many parts as the work needs. The two parts below show that form only.}
 
 ### Part 1.1: {Part Name}
 Ends with: {what is true on the branch after this part: symbols, contracts, behaviour the next part relies on}
