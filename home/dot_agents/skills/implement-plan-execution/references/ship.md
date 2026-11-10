@@ -6,7 +6,7 @@ The current part's last task is committed and the phase has another part → han
 
 1. Check: `git status` is clean apart from the plan directory. `git log -1` is the part's last task commit (in rolling mode, the last close-out's commit). Each claim in the part's `Ends with:` line maps to a closed task's `Done when`. A claim no closed task delivered → edit the line to what is true now, and name the change in the handoff
 2. Cleanup, then part check: under queue close, the part's cleanup runs first, by `references/cleanup.md`. An empty queue means no cleanup. Then run the part check in `references/part-check.md`. Every task the ledger marks `Surface: part check pending` ends with a `surface - done` entry before the handoff. Score close: the part check alone
-3. Verification: the last full-suite VERIFY came after the part's last edit, the cleanup's edit and part check fix rounds included. In rolling mode the part check's full-suite run starts after the last close-out with no writer running. No writer or fix round runs beside it. A fix landed after the part check's VERIFY → one more full-suite VERIFY. Red → stop and ask: the part cannot end green
+3. Verification: the last full-suite VERIFY came after the part's last edit, the cleanup's edit and part check fix rounds included. In rolling mode the part check's full-suite run starts after the last close-out with no writer running. No writer or fix round runs beside it. A fix landed after the part check's VERIFY → one more full-suite VERIFY. Red → **Red suite** in `references/part-check.md`, which reopens the task that caused it or stops and asks: the part cannot end green
 4. Ledger: append `## Handoff - part [N.k] done - branch [branch] - [hash] - next: part [N.k+1], task [N]/[first open ID]`. Then one line per `Deviation:` or `## Ruling` from this part that the next part's tasks depend on. Nothing else: the per-task entries already hold the rest
 5. Report ≤8 lines: part done, tasks closed with scores, the part check verdicts, under queue close the cleanup's resolved, declined, and left-open counts, `Unverified:` lines, `## Found` items, and "Next part: start a fresh session and ask to continue the plan"
 6. End the session. No ship review and no PR: the phase is not mergeable until its last part
@@ -135,7 +135,7 @@ PR description:
 [draft]
 ```
 
-Score the integration findings of every judge with `references/scoring.md`. Never sum or average task scores into a phase score, and never charge a task finding again that was accepted, or declined or left open by a cleanup. READY needs complete coverage, green required verification, and a PASS decision. A new blocker or a FIX decision returns to the cycle as a new task. Report accepted task findings in the PR description, and under queue close each cleanup's declined and left-open findings.
+Score the integration findings of every judge with `references/scoring.md`. Never sum or average task scores into a phase score, and never charge a task finding again that was accepted, or declined or left open by a cleanup. READY needs complete coverage, green required verification, and a PASS decision. A red `Suite:` line goes through **Red suite** in `references/part-check.md` first, and only a failure it cannot attribute becomes a fix task. Any other new blocker or a FIX decision returns to the cycle as a new task. Report accepted task findings in the PR description, and under queue close each cleanup's declined and left-open findings.
 
 Under queue close, the decision follows `references/scoring.md`. Append it with one `Queued:` line per minor and nit, by `references/cleanup.md`:
 
@@ -149,7 +149,7 @@ A blocker or material finding becomes a fix task in `Ship fixes`, as today. The 
 
 ### Ship rerun
 
-Fix tasks or the ship cleanup from a ship run are committed → the ship runs again on what changed. The rerun base is the hash of the latest `## Ship started` entry whose ship review reached its PR description and whose hash differs from HEAD. `git diff --stat [rerun base]..HEAD` is the rerun's scope.
+Fix tasks, the fix of a task reopened by **Red suite** in `references/part-check.md`, or the ship cleanup from a ship run are committed → the ship runs again on what changed. The rerun base is the hash of the latest `## Ship started` entry whose ship review reached its PR description and whose hash differs from HEAD. `git diff --stat [rerun base]..HEAD` is the rerun's scope.
 
 | Judge | On a rerun |
 |---|---|
