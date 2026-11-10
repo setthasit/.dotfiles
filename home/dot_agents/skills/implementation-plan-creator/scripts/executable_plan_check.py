@@ -10,9 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
-PART_LEAF_CAP = 6
-PHASE_PART_CAP = 3
-SHIP_FIXES_PART = "ship fixes"
+PART_LEAF_CAP = 10
 WRITER_CAP = 10
 DETAIL_KEYS = ("Serves", "Files", "Blocked by", "Read first", "Change", "Done when")
 
@@ -288,21 +286,11 @@ def find_cycle(phase):
     return None
 
 
-def capped_parts(phase):
-    """The executor may add one last `Ship fixes` part for ship-review findings, over the cap."""
-    if len(phase.parts) > PHASE_PART_CAP and phase.parts[-1].name.lower().startswith(SHIP_FIXES_PART):
-        return phase.parts[:-1]
-    return phase.parts
-
-
 def lint_parts(phase, findings):
     if not phase.parts:
         if len(phase.leaves) > PART_LEAF_CAP:
             findings.append(Finding(phase.path, 1, f"{len(phase.leaves)} leaf tasks need `### Part` headings, at most {PART_LEAF_CAP} per part"))
         return
-    capped = capped_parts(phase)
-    if len(capped) > PHASE_PART_CAP:
-        findings.append(Finding(phase.path, capped[-1].line, f"{len(capped)} parts, cap is {PHASE_PART_CAP}: split the phase into two features"))
     for index, part in enumerate(phase.parts, 1):
         expected = f"{phase.number}.{index}"
         if part.id != expected:

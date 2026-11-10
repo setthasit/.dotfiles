@@ -159,27 +159,17 @@ class LintTest(PlanCheckTest):
         text = phase_text([leaf("1.1")]) + "\n".join(detail_lines(leaf("1.2")))
         self.assert_lint_error({"plan.md": text}, "details for 1.2, which has no checkbox")
 
-    def test_seven_leaves_without_parts_fail(self):
-        self.assert_lint_error({"plan.md": phase_text([leaf(f"1.{n}") for n in range(1, 8)])}, "7 leaf tasks need `### Part` headings")
+    def test_eleven_leaves_without_parts_fail(self):
+        self.assert_lint_error({"plan.md": phase_text([leaf(f"1.{n}") for n in range(1, 12)])}, "11 leaf tasks need `### Part` headings")
 
-    def test_part_over_cap_fails(self):
-        self.assert_lint_error({"plan.md": phase_text([leaf(f"1.{n}") for n in range(1, 8)], parts=[("done", 7)])}, "part 1.1 holds 7 leaf tasks")
+    def test_part_of_eleven_fails(self):
+        self.assert_lint_error({"plan.md": phase_text([leaf(f"1.{n}") for n in range(1, 12)], parts=[("done", 11)])}, "part 1.1 holds 11 leaf tasks")
 
-    def test_four_parts_fail(self):
-        text = phase_text([leaf(f"{n}.1") for n in range(1, 5)], parts=[("a", 1), ("b", 1), ("c", 1), ("d", 1)])
-        self.assert_lint_error({"plan.md": text}, "4 parts, cap is 3")
-
-    def test_fourth_ship_fixes_part_passes_the_part_cap(self):
-        text = phase_text([leaf(f"{n}.1") for n in range(1, 5)], parts=[("a", 1), ("b", 1), ("c", 1), ("d", 1)])
-        text = text.replace("### Part 1.4: Part 4", "### Part 1.4: Ship fixes")
+    def test_five_parts_pass(self):
+        text = phase_text([leaf(f"{n}.1") for n in range(1, 6)], parts=[(name, 1) for name in "abcde"])
         code, output = self.run_script("lint", self.plan({"plan.md": text}))
         self.assertEqual(code, 0, output)
         self.assertIn("clean", output)
-
-    def test_fifth_part_fails_even_after_ship_fixes(self):
-        text = phase_text([leaf(f"{n}.1") for n in range(1, 6)], parts=[("a", 1), ("b", 1), ("c", 1), ("d", 1), ("e", 1)])
-        text = text.replace("### Part 1.5: Part 5", "### Part 1.5: Ship fixes")
-        self.assert_lint_error({"plan.md": text}, "4 parts, cap is 3")
 
     def test_part_without_ends_with_fails(self):
         self.assert_lint_error({"plan.md": phase_text([leaf("1.1")], parts=[(None, 1)])}, "part 1.1 has no `Ends with:` line")
