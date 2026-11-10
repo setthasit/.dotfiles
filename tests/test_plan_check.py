@@ -808,6 +808,113 @@ class OverlapTest(PlanCheckTest):
         self.assertEqual(code, 2, output)
 
 
+class ShapeTest(PlanCheckTest):
+    SERIAL_WARNING = (
+        "longest chain holds all 3 tasks: each waits on the one before, so one writer runs at a time. "
+        "Cut each `Blocked by` edge that is not real, or say why the chain is real when presenting"
+    )
+
+    def shape_output(self, files, *extra):
+        code, output = self.run_script("shape", self.plan(files), *extra)
+        self.assertEqual(code, 0, output)
+        return output
+
+    def serial_leaves(self):
+        return [leaf("1.1"), leaf("1.2", blocked_by="1.1"), leaf("1.3", blocked_by="1.2 (uses its table)")]
+
+    def test_shape_prints_waves_by_blocking_edges(self):
+        leaves = [leaf("1.1"), leaf("1.2"), leaf("1.3", blocked_by="1.1"), leaf("1.4", blocked_by="1.2, 1.3")]
+        expected = (
+            "phase 1  plan.md  4 tasks\n"
+            "wave 1: 1.1 1.2  disjoint 2\n"
+            "wave 2: 1.3  disjoint 1\n"
+            "wave 3: 1.4  disjoint 1\n"
+            "longest chain: 1.1 1.3 1.4  3 of 4 tasks\n"
+            "widest disjoint wave: 2  wave 1\n"
+        )
+        self.assertEqual(self.shape_output({"plan.md": phase_text(leaves)}), expected)
+
+    def test_shape_starts_each_part_after_the_last_wave_of_the_one_before(self):
+        leaves = [leaf("1.1"), leaf("1.2", blocked_by="1.1"), leaf("2.1"), leaf("2.2", blocked_by="1.2")]
+        expected = (
+            "phase 1  plan.md  4 tasks\n"
+            "part 1.1  wave 1: 1.1  disjoint 1\n"
+            "part 1.1  wave 2: 1.2  disjoint 1\n"
+            "part 1.2  wave 3: 2.1 2.2  disjoint 2\n"
+            "longest chain: 1.1 1.2 2.2  3 of 4 tasks\n"
+            "widest disjoint wave: 2  wave 3\n"
+        )
+        self.assertEqual(self.shape_output({"plan.md": phase_text(leaves, parts=[("a", 2), ("b", 2)])}), expected)
+
+    def test_shape_prints_the_longest_chain_across_parts(self):
+        leaves = [
+            leaf("1.1"), leaf("1.2"),
+            leaf("2.1", blocked_by="1.2"), leaf("2.2", blocked_by="2.1"), leaf("2.3", blocked_by="1.1"), leaf("2.4", blocked_by="2.3"),
+        ]
+        output = self.shape_output({"plan.md": phase_text(leaves, parts=[("a", 2), ("b", 4)])})
+        self.assertIn("\nlongest chain: 1.1 2.3 2.4  3 of 6 tasks\n", output)
+        self.assertIn("part 1.2  wave 2: 2.1 2.3  disjoint 2\n", output)
+
+    def test_widest_wave_finds_the_largest_disjoint_set(self):
+        leaves = [leaf("1.1", files="modify `src/a.py`, `src/b.py`"), leaf("1.2", files="modify `src/a.py`"), leaf("1.3", files="modify `./src/b.py`")]
+        output = self.shape_output({"plan.md": phase_text(leaves)})
+        self.assertIn("wave 1: 1.1 1.2 1.3  disjoint 2\n", output)
+        self.assertIn("widest disjoint wave: 2  wave 1\n", output)
+
+    def test_leaf_without_paths_counts_alone(self):
+        def wave_leaf(leaf_id, files):
+            return PLAN_CHECK.Leaf(leaf_id, False, 1, fields={"Files": files})
+
+        pathless = wave_leaf("1.1", "none")
+        first, second = wave_leaf("1.2", "modify `src/a.py`"), wave_leaf("1.3", "modify `src/b.py`")
+        self.assertEqual(PLAN_CHECK.disjoint_count([pathless]), 1)
+        self.assertEqual(PLAN_CHECK.disjoint_count([pathless, first]), 1)
+        self.assertEqual(PLAN_CHECK.disjoint_count([pathless, first, second]), 2)
+
+    def test_serial_phase_warns_in_shape_and_lint(self):
+        plan_dir = self.plan({"plan.md": phase_text(self.serial_leaves())})
+        code, output = self.run_script("shape", plan_dir)
+        self.assertEqual(code, 0, output)
+        self.assertIn("longest chain: 1.1 1.2 1.3  3 of 3 tasks\n", output)
+        self.assertTrue(output.endswith(f"widest disjoint wave: 1  wave 1\nwarn: {self.SERIAL_WARNING}\n"), output)
+        self.assertEqual(self.run_script("lint", plan_dir), (0, f"plan.md:1: warn: {self.SERIAL_WARNING}\nclean\n"))
+
+    def test_single_leaf_phase_does_not_warn(self):
+        plan_dir = self.plan({"plan.md": phase_text([leaf("1.1")])})
+        self.assertEqual(self.run_script("shape", plan_dir), (0, "phase 1  plan.md  1 tasks\nwave 1: 1.1  disjoint 1\nlongest chain: 1.1  1 of 1 tasks\nwidest disjoint wave: 1  wave 1\n"))
+        self.assertEqual(self.run_script("lint", plan_dir), (0, "clean\n"))
+
+    def test_shape_refuses_a_plan_with_lint_errors(self):
+        code, output = self.run_script("shape", self.plan({"plan.md": phase_text([leaf("1.1", blocked_by="9.9"), leaf("1.2")])}))
+        self.assertEqual(code, 2, output)
+        self.assertEqual(output, "error: lint reports 1 error(s): run plan_check.py lint and fix the plan first\n")
+
+    def test_shape_of_an_outline_exits_2(self):
+        plan_dir = self.plan({"phase-1-a.md": phase_text([leaf("1.1")]), "phase-2-b.md": OUTLINE.format(n=2)})
+        for number, expected in (("2", "error: phase 2 is an outline: detail it first\n"), ("9", "error: no phase 9\n")):
+            with self.subTest(number=number):
+                self.assertEqual(self.run_script("shape", plan_dir, "--phase", number), (2, expected))
+        code, output = self.run_script("shape", plan_dir)
+        self.assertEqual(code, 0, output)
+        self.assertTrue(output.startswith("phase 1  phase-1-a.md  1 tasks\n"), output)
+        self.assertNotIn("phase 2", output)
+
+    def test_shape_prints_every_detailed_phase_in_order(self):
+        files = {"phase-1-a.md": phase_text([leaf("1.1")]), "phase-2-b.md": phase_text([leaf("1.1"), leaf("1.2")], number=2)}
+        output = self.shape_output(files)
+        self.assertTrue(output.startswith("phase 1  phase-1-a.md  1 tasks\n"), output)
+        self.assertIn("widest disjoint wave: 1  wave 1\n\nphase 2  phase-2-b.md  2 tasks\nwave 1: 1.1 1.2  disjoint 2\n", output)
+        self.assertTrue(self.shape_output(files, "--phase", "2").startswith("phase 2  phase-2-b.md"))
+
+    def test_shape_takes_no_status_flags(self):
+        plan_dir = self.plan({"plan.md": phase_text([leaf("1.1")])})
+        for extra in (("--running", "1.1"), ("--running", ""), ("--rolling",), ("--chains",), ("--rolling", "--chains")):
+            with self.subTest(extra=extra):
+                code, output = self.run_script("shape", plan_dir, *extra)
+                self.assertEqual(code, 2, output)
+                self.assertIn("shape takes no --running, --rolling, or --chains", output)
+
+
 class SeparatorTest(PlanCheckTest):
     OTHER_SEPARATORS = ("-", "–")
     EM_DASH_REQUIREMENTS = "# Export — Requirements\n\n## Non-goals — out of scope\n\n- Import\n\n" + REQUIREMENTS

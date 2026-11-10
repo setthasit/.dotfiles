@@ -3,6 +3,7 @@
 
 import argparse
 import fnmatch
+import itertools
 import os
 import re
 import subprocess
@@ -294,6 +295,34 @@ def find_cycle(phase):
     return None
 
 
+def longest_chain(phase):
+    """Needs an acyclic phase. On a tie the chain with the earliest head in plan order wins."""
+    dependents = {leaf_id: [] for leaf_id in phase.leaves}
+    for leaf in phase.leaves.values():
+        for blocker in dict.fromkeys(leaf.blockers()):
+            if blocker in dependents and blocker != leaf.id:
+                dependents[blocker].append(leaf)
+    chains = {}
+
+    def chain_from(leaf):
+        if leaf.id not in chains:
+            tails = [chain_from(dependent) for dependent in dependents[leaf.id]]
+            chains[leaf.id] = [leaf, *max(tails, key=len, default=[])]
+        return chains[leaf.id]
+
+    return max((chain_from(leaf) for leaf in phase.leaves.values()), key=len, default=[])
+
+
+def serial_warning(phase):
+    leaf_count = len(phase.leaves)
+    if leaf_count < 2 or len(longest_chain(phase)) < leaf_count:
+        return None
+    return (
+        f"longest chain holds all {leaf_count} tasks: each waits on the one before, so one writer runs at a time. "
+        "Cut each `Blocked by` edge that is not real, or say why the chain is real when presenting"
+    )
+
+
 def lint_parts(phase, findings):
     if not phase.parts:
         if len(phase.leaves) > PART_LEAF_CAP:
@@ -342,6 +371,8 @@ def lint_phase(phase, scenarios, repo_root, findings):
     cycle = find_cycle(phase)
     if cycle:
         findings.append(Finding(phase.path, 1, f"`Blocked by` cycle: {' -> '.join(cycle)}"))
+    elif warning := serial_warning(phase):
+        findings.append(Finding(phase.path, 1, warning, is_error=False))
     lint_parts(phase, findings)
 
 
@@ -812,6 +843,74 @@ def status(plan_dir, only=None, running_ids=(), rolling=False, show_chains=False
     return lines
 
 
+def leaves_collide(first, second):
+    return not first.paths() or not second.paths() or bool(first.paths() & second.paths())
+
+
+def disjoint_count(leaves):
+    for size in range(len(leaves), 0, -1):
+        for group in itertools.combinations(leaves, size):
+            if not any(leaves_collide(first, second) for first, second in itertools.combinations(group, 2)):
+                return size
+    return 0
+
+
+def part_waves(part_leaves):
+    in_part = {leaf.id: leaf for leaf in part_leaves}
+    wave_numbers = {}
+
+    def wave_of(leaf):
+        if leaf.id not in wave_numbers:
+            blocker_waves = [wave_of(in_part[blocker]) for blocker in leaf.blockers() if blocker in in_part and blocker != leaf.id]
+            wave_numbers[leaf.id] = 1 + max(blocker_waves, default=0)
+        return wave_numbers[leaf.id]
+
+    waves = {}
+    for leaf in part_leaves:
+        waves.setdefault(wave_of(leaf), []).append(leaf)
+    return [waves[number] for number in sorted(waves)]
+
+
+def phase_waves(phase):
+    if not phase.parts:
+        return [(None, wave) for wave in part_waves(list(phase.leaves.values()))]
+    return [(part.id, wave) for part in phase.parts for wave in part_waves(phase.part_leaves(part.id))]
+
+
+def shape_lines(phase):
+    lines = [f"phase {phase.number}  {phase.path.name}  {len(phase.leaves)} tasks"]
+    widest_count, widest_wave = 0, 0
+    for wave_number, (part_id, wave) in enumerate(phase_waves(phase), 1):
+        count = disjoint_count(wave)
+        prefix = f"part {part_id}  " if part_id else ""
+        lines.append(f"{prefix}wave {wave_number}: {' '.join(leaf.id for leaf in wave)}  disjoint {count}")
+        if count > widest_count:
+            widest_count, widest_wave = count, wave_number
+    chain = longest_chain(phase)
+    lines.append(f"longest chain: {' '.join(leaf.id for leaf in chain)}  {len(chain)} of {len(phase.leaves)} tasks")
+    lines.append(f"widest disjoint wave: {widest_count}  wave {widest_wave}")
+    if warning := serial_warning(phase):
+        lines.append(f"warn: {warning}")
+    return lines
+
+
+def shape(plan_dir, only=None):
+    phases = load_phases(plan_dir)
+    findings = lint_phases(plan_dir, phases, read_ledger(plan_dir), find_repo_root(plan_dir))
+    lint_errors = sum(finding.is_error for finding in findings)
+    if lint_errors:
+        raise ValueError(f"lint reports {lint_errors} error(s): run plan_check.py lint and fix the plan first")
+    if only is None:
+        chosen = [phase for phase in phases if not phase.outline]
+    else:
+        chosen = [phase for phase in phases if phase.number == only]
+        if not chosen:
+            raise ValueError(f"no phase {only}")
+        if chosen[0].outline:
+            raise ValueError(f"phase {only} is an outline: detail it first")
+    return "\n\n".join("\n".join(shape_lines(phase)) for phase in chosen)
+
+
 def leaf_id_list(text):
     ids = (token.strip() for token in text.split(","))
     return list(dict.fromkeys(leaf_id for leaf_id in ids if leaf_id))
@@ -819,16 +918,21 @@ def leaf_id_list(text):
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("lint", "status", "overlap"))
+    parser.add_argument("command", choices=("lint", "status", "overlap", "shape"), help=(
+        "shape prints each detailed phase's waves, its longest chain, and its widest wave of tasks with disjoint files. "
+        "The longest chain is the longest run of tasks each blocked by the one before, which is not the `chain:` line of `status --chains`"
+    ))
     parser.add_argument("plan_dir", type=Path)
     parser.add_argument("phases", nargs="*", type=int, help="overlap: the two phase numbers")
-    parser.add_argument("--phase", type=int, help="status: report this phase instead of the first open one")
-    parser.add_argument("--running", type=leaf_id_list, default=[], help="status: comma-separated IDs of tasks in flight: writing, under review, or in a fix round, as in 2.1,2.3")
+    parser.add_argument("--phase", type=int, help="status: report this phase instead of the first open one; shape: report this phase only")
+    parser.add_argument("--running", type=leaf_id_list, help="status: comma-separated IDs of tasks in flight: writing, under review, or in a fix round, as in 2.1,2.3")
     parser.add_argument("--rolling", action="store_true", help=f"status: allow up to {WRITER_CAP} writers at once instead of a batch of {BATCH_CAP}")
     parser.add_argument("--chains", action="store_true", help=f"status, with --rolling: after the batch line, print a `chain:` line for each batch task that heads a chain of up to {CHAIN_CAP} same-file tasks; a chain's tasks go to one writer, and each counts as a task in flight in --running")
     args = parser.parse_args(argv[1:])
     if (args.command == "overlap") != (len(args.phases) == 2):
         parser.error("overlap takes two phase numbers, and only overlap takes them")
+    if args.command == "shape" and (args.running is not None or args.rolling or args.chains):
+        parser.error("shape takes no --running, --rolling, or --chains")
     if args.chains and not args.rolling:
         parser.error("--chains needs --rolling")
     try:
@@ -844,7 +948,10 @@ def main(argv):
             lines = overlap_lines(args.plan_dir, *args.phases)
             print("\n".join(lines) or "overlap: none")
             return 1 if lines else 0
-        print("\n".join(status(args.plan_dir, args.phase, args.running, args.rolling, args.chains)))
+        if args.command == "shape":
+            print(shape(args.plan_dir, args.phase))
+            return 0
+        print("\n".join(status(args.plan_dir, args.phase, args.running or [], args.rolling, args.chains)))
         return 0
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
