@@ -63,7 +63,7 @@ A subagent's report in hand → act on it by the **Plan** or **Execute** section
 | `CLOSED` | **Stop the run** |
 | none | **Execute** |
 
-A subagent reports done but `state:` did not move → the report came early. Message that subagent to finish. A coordinator still running → wait for its report, whatever `status` prints.
+A subagent reports done but `state:` did not move → the report came early. Message that subagent to finish. A coordinator still running → wait for its report, whatever `status` prints. A `QUESTION` it sends by message meanwhile → **Execute**: it may be holding a task on your answer. A `QUESTION` report that repeats one it already sent by message is the same question: answered → message the same answer again, with no new Ruling. It counts neither toward the round cap nor as a second stop.
 
 **Round cap**: two messages on one gap, one failed check, or one `## Found` item. A third would be needed → **Stop the run**.
 
@@ -87,7 +87,7 @@ Spawn `coordinator` with the COORDINATOR prompt from `references/prompts.md`, on
 
 | Report | Action |
 |---|---|
-| `QUESTION` | **Answer**, by message to the same coordinator |
+| `QUESTION`, as its report or as a message while it runs | **Answer**, by message to the same coordinator |
 | `HANDOFF` | `git status --short` is clean and `state:` names the next part → fresh coordinator. Otherwise message it what is off |
 | `SHIP` | **Ship** |
 
