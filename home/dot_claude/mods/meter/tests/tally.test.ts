@@ -38,6 +38,8 @@ describe('prices', () => {
     expect(listCost({ input: 0, output: MILLION, cacheRead: 0, cacheWrite: 0 }, 'claude-sonnet-5-5')).toBe(10)
     expect(Math.round(listCost({ input: 0, output: 0, cacheRead: MILLION, cacheWrite: MILLION }, 'claude-haiku-5-5') * 1000)).toBe(135)
     expect(listCost({ input: 0, output: 0, cacheRead: MILLION, cacheWrite: 0 }, 'claude-fable-5')).toBe(1)
+    expect(listCost(input, 'claude-fable-5-2')).toBe(8)
+    expect(listCost(input, 'claude-fable-5-1')).toBe(10)
   })
 
   test('scales list estimates to the session total', () => {

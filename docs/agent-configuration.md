@@ -61,7 +61,7 @@ The three reviewer roles and `verifier` get no MCP access on any host. On Codex,
 
 **Change a model or effort**
 
-- Claude Code role: `model` and `effort` in its agent file. Use the aliases `opus`, `sonnet`, and `haiku`, so a new release needs no edit. Fable has no alias and keeps its exact ID, `claude-fable-5-1`.
+- Claude Code role: `model` and `effort` in its agent file. Use the aliases `opus`, `sonnet`, and `haiku`, so a new release needs no edit. Fable has no alias and keeps its exact ID, `claude-fable-5-2`.
 - Claude Code session: `model` and `modelSettings` in `home/dot_claude/settings.json.tmpl`. Key an effort by alias. CI fails on an exact ID for opus, sonnet, or haiku.
 - Codex or OpenCode role: `model` and `effort` in `agents.toml`. OpenCode renders them as `openai/<model>` and `variant`.
 - Codex profile or OpenCode preset: `home/private_dot_codex/<name>.config.toml`. OpenCode builds its five presets and its `small_model` from these files.
@@ -185,6 +185,7 @@ Playwright runs headless with a throwaway profile (`--headless --isolated`) and 
 - 2026-11-02: A lead may run two independent phases at once, one worktree each, after a `reviewer` fails to refute the pair across code, data, generated output, tests, runtime, browser, machine, external services, behaviour, and setup. Doubt means serial. Probes showed a worktree agent's children stay in its worktree, it cannot write to the main checkout, and it cannot enter another worktree. So each part gets a fresh worktree, takes over the branch, copies the plan in, and the lead brings it back. Only Claude Code has a worktree spawn in its host map, so Codex and OpenCode stay serial.
 - 2026-11-02: Claude Code auto memory is off in every session. Its notes went stale quickly and gave agents wrong facts, and agents working from the current code do better. Codex's `memories` feature is off by default, and no role sets a `memory` field.
 - 2026-11-02: `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` is 50, up from the default 20. Serial plan runs peaked at 13 agents, but two parallel phases could reach about 26, and a refused spawn tells the agent not to retry. The setting is a ceiling and starts no extra agents. `plan-band` reads lane plan files and ledgers from `.claude/worktrees/`, and ignores `status --phase` calls, so a lane cannot retarget the band.
+- 2026-11-09: The Fable effort key moved to `claude-fable-5-2`. Claude Code 2.1.321 made Fable 5.2 the default Fable model, and it costs $8 / $40 per MTok against $10 / $50 for Fable 5.1.
 
 ## Validation
 
