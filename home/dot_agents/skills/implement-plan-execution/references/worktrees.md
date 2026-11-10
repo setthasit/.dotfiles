@@ -31,7 +31,7 @@ Proof's before state, once the source has changed: commit, `git checkout [base] 
 
 ## On a writer report
 
-Every writer report: the first, a fix round, a conflict round, the cleanup, and its send-back. In order, before any judge:
+Every writer report: the first, a fix round, a conflict round, the cleanup, and its send-back. An approach note's return, first or revised, by `references/approach-check.md`, carries no commit: it gets only step 1's path check, on the worktree root its note path starts with, then step 2. In order, before any judge:
 
 1. The `Worktree:` path is `<main root>/.claude/worktrees/<one segment>`, `git worktree list` names it, and it holds no quote, newline, or other control character. The `Commits:` base is the task's base by **Dispatch**: after a conflict round, the [current tip] its CONFLICT prompt named. Base and tip are hex hashes. Otherwise hold that task and stop and ask: its stop checks did not run
 2. `rsync -a --update '<worktree>/[relative plan dir]/reports/' '<plan dir>/reports/'`, and the same for `scripts/`. Judges, the ledger, and Diagnose read the report there. A non-zero exit holds the task and keeps its worktree
