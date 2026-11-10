@@ -24,8 +24,8 @@ Resume the writer that made the change by message. Gone → a fresh writer of th
 ### Acceptance
 Read [resolved shared rubric path]. Mandatory criteria: [verbatim]. Current decision and deductions: [coordinator result]. Fix the selected findings, then stop. Do not pursue 100.
 
-### Accepted as-is - do NOT change
-[Findings deliberately kept, each with the reason. Omit if none.]
+### Kept - do NOT change
+[Findings kept on purpose, each accepted as-is or queued for the cleanup, with its reason. Omit if none.]
 
 ### Diagnosis (after the third failed review only)
 [The DIAGNOSE report verbatim, and the fix or check it recommends. Omit otherwise.]
@@ -69,7 +69,7 @@ Read [resolved shared rubric path]. Mandatory Acceptance criteria: [verbatim].
 
 ### Prior findings
 [Resumed judge: "Your previous report." Fresh spawn: its previous report verbatim.]
-Selected for this edit: [IDs]. Accepted as-is: [IDs, each with its reason]
+Selected for this edit: [IDs]. Kept: [IDs, each accepted as-is or queued, with its reason]
 
 ### The writer's report
 Read [writer fix report path]: each finding ID -> changed or declined, with evidence.

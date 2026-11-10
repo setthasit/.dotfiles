@@ -7,6 +7,7 @@ Score with `references/scoring.md`. Route by its decision. Keep each finding's a
 | Finding | Who acts |
 |---|---|
 | Selected by a FIX or BLOCKED decision | Writer, resumed by message with the FIX FORWARD prompt in `references/fix-round.md`, findings verbatim under their axis headings, every gate failure included |
+| A minor or nit on a PASS, under queue close | No writer now: a `Queued:` line for the next cleanup, by `references/cleanup.md` |
 | Asks for behaviour no scenario states | Not a writer fix: `## Found - spec gap` in the ledger, reported. The spec owner decides |
 | Tester: a `Done when` line it could not observe on the surface, or a dead control, silent failure, or missing empty or error state | Writer, same message, with the tester's steps and evidence verbatim |
 | Tester could not exercise the surface at all: no device, no credential, needs a live service | Not a writer fix: `Unverified:` in the ledger, named in the report, and the user told what is unproven |
@@ -30,7 +31,7 @@ The plan is a hypothesis written before the code existed.
 | New required work discovered | New task in the plan, not smuggled into the current one |
 | Task is really three tasks | Split it in the plan first, then execute the first |
 | A new task, split, `Reconcile`, or ship-review task pushes a part past ten leaves | Move whole parent tasks with no `[x]` leaf to the next part, cascading forward, never one leaf of a parent. No next part → add one after the last. A parent over ten leaves → split it into two parents first. A plan without parts gains part headings. Write or edit the `Ends with:` line of every part that changed |
-| Ship-review findings need fix tasks | Standing approval from the user: add a part `Ship fixes` after the last part, numbered next, holding only those tasks, without asking. Append a `## Ruling` naming the findings. The ship runs again after it |
+| Ship-review findings need fix tasks | Standing approval from the user: add a part `Ship fixes` after the last part, numbered next, holding only those tasks, without asking. Append a `## Ruling` naming the findings. The ship runs again after it. Under queue close, only blocker and material findings become fix tasks, and minors and nits go to the `ship [N]` queue, by `references/cleanup.md` |
 | Shared helper must be extracted first | Own task, sequenced before its consumers |
 | A writer reports it needs a file another leaf owns, whether that leaf is batched or already running | Both leaves' `Files` were wrong. Start no further leaf that touches either path, let the other running leaves finish, fix `Files` and `Blocked by` in the plan, then go on. The leaf that reported leaves the running set and is dispatched again when `status` offers it |
 | A leaf's `Blocked by` edge turns out not to exist | Drop the edge in the plan, so the next resume can batch it |

@@ -4,7 +4,7 @@ The part check, and the TESTER and DESIGN REVIEW prompts it and the ship use. Wh
 
 ## Part check
 
-Run at a part boundary, step 2 of `references/ship.md`. The phase's last part has none: the ship review runs the full suite and the ship's Tester covers the surface.
+Run at a part boundary, step 2 of `references/ship.md`. Under queue close it runs after the part's cleanup. The phase's last part has none: the ship review runs the full suite and the ship's Tester covers the surface.
 
 1. Scope:
    - Suite: writer checks on, or rolling mode → every task of the part. Off, in batch mode → none, because each batch had its VERIFY
@@ -14,7 +14,7 @@ Run at a part boundary, step 2 of `references/ship.md`. The phase's last part ha
    - Suite in scope → one VERIFY with the prompt in `references/subagent-prompts.md`: the full suite, lint, and build, on the range from the part's first task commit's parent to HEAD
    - Surface in scope → one Tester and, when a task changed a web UI or mobile screen, one Design review. `[scope]` is `Part [N.k] check`
    - The part brief's run rules say the app needs the machine to itself → the Tester and Design review go out when VERIFY reports, never beside it
-3. Route: a VERIFY failure is attributed to the task whose `Files` hold it. Each judge finding names the task whose `Files` hold its cause. Score each task with `references/scoring.md` and append `## Decision - [phase]/[id] part check`. An unattributed failure or finding → `## Found`
+3. Route: a VERIFY failure is attributed to the task whose `Files` hold it. Each judge finding names the task whose `Files` hold its cause. Score each task with `references/scoring.md` and append `## Decision - [phase]/[id] part check`. Under queue close, each minor and nit becomes a `Queued:` line in that entry, keyed to the next part by `references/cleanup.md`, while a blocker or material finding still gets a fix round in step 4. An unattributed failure or finding → `## Found`
 4. Fix: a FIX or BLOCKED task runs `references/fix-round.md` with its writer. Step 4's limit in `SKILL.md` counts part check rounds on their own. A round's edit gets the writer checks hook, or a VERIFY by `SKILL.md` step 2 when writer checks are off
 5. Close: a PASS with an edit → commit it by explicit path with `[AI] <imperative summary>`. Append `## Verification - part [N.k]` with VERIFY's first line and failing-test lines. Then append `## [phase]/[id] - surface - done - [hash]` per surface task, with the Tester's and Design review's `Evidence` lines. No edit → the hash is the task's own
 

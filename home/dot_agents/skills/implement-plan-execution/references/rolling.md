@@ -37,7 +37,7 @@ Every `status` call in rolling mode carries `--rolling`, the part's first dispat
 
 ## The full suite runs on a quiet tree
 
-No VERIFY runs per task or per fix round: the writer checks hook covers each writer. The part check's full-suite run, by the Part boundary in `references/ship.md`, starts only after the part's last close-out, with no writer running. The phase's last part goes to the ship the same way.
+No VERIFY runs per task or per fix round: the writer checks hook covers each writer. The part check's full-suite run, by the Part boundary in `references/ship.md`, starts only after the part's cleanup closes, by `references/cleanup.md`, or after the part's last close-out when the queue is empty, with no writer running. The phase's last part goes to the ship the same way.
 
 ## Resume
 
