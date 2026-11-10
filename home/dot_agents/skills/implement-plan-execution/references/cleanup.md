@@ -1,0 +1,130 @@
+# Cleanup
+
+## Close rule
+
+Decided once per session at setup, beside writer checks. **Queue close** when the host map names a rolling dispatch: a PASS queues its minors and nits, and each part and the ship run one cleanup, by this file. **Score close** on every other host: today's flow by `references/scoring.md`, with no queue and no cleanup, and the rest of this file does not apply.
+
+## The queue
+
+Under queue close, each minor and nit still open on a PASS decision, from any judge, becomes one line in the body of the entry that records that decision: a task's `done` entry, a part check's `Decision` entry, a cleanup's `done` entry, or the ship's `## Decision - ship [N]` entry. Shape: `Queued: [key] - [source] [finding ID] [level] - [path:line] - [fix]`, such as `Queued: part 2.1 - 2/2.3 S2 minor - svc/export.go:88 - name the retry limit as a constant`.
+
+- Key: the next key that has not passed, in order `part [N.k]` for each part, then `ship [N]`. A key passes once its grep under **When and run** has run, whether or not it printed a line. A ship finding, or one on a `Ship fixes` task, always takes `ship [N]`. A phase without part headings uses `part [N].1`
+- Source: `[phase]/[id]`, `cleanup [key]`, or `ship [N]`. An item's ID below is its source plus its finding ID, such as `2/2.3 S2`
+- No cleanup left, because `ship [N]` has started → `## Found - cleanup - [source] [finding ID] [level] - [path:line] - [why open]`
+
+## When and run
+
+Once per key: after the part's last task closes, or after the ship scores and its `Ship fixes` tasks close. Run `grep '^Queued: [key] - ' <plan dir>/progress.md`. Nothing printed → no cleanup and no ledger entry. It prints a line → run the cleanup:
+
+1. One writer with the CLEANUP prompt and the grep output pasted verbatim. The writer is `task`, or `uxui-designer` when the list holds a Design review finding
+2. One `reviewer` at effort `medium` with the CLOSED-LIST REVIEW prompt. Writer checks off → one full-suite VERIFY, by `references/subagent-prompts.md`, goes out beside it, because the cleanup lands after the last batch VERIFY
+3. Route: a failing check counts as a caused blocker, whether a red VERIFY on a cleanup path or a check the writer reports still failing. Every ID resolved or declined, no finding, no failing check, and `Unverified: none` → **Close**. An ID remaining, a blocker or material defect the edit caused, or an `Unverified:` gap → **Send-back**
+
+## Send-back
+
+At most one per key. Stage the cleanup's Files paths that exist, by the snapshot in `references/fix-round.md`. Message the same writer the SEND-BACK prompt. Then message the same judge: "Judge only the send-back edit: `git diff -- [Files paths]` and `git status`. Read [send-back report path]. Mark each item sent back by your Judge steps, with the same Output lines. Close each `Unverified:` gap you listed, or keep it with the reason." Writer checks off → a full-suite VERIFY goes out beside that judge too. An agent is gone → a fresh spawn of the same agent: the writer gets the CLEANUP prompt then the SEND-BACK prompt, the judge the CLOSED-LIST REVIEW prompt, its review entry, then the message above.
+
+After it:
+- Each ID still remaining → a `## Found - cleanup` entry, and the `done` entry's `Left open:` line names it
+- A caused blocker or material defect still open, a check still failing, or an `Unverified:` gap → stop and ask. A blocker or material finding never closes a task
+- Otherwise → **Close**
+
+## Close
+
+One path-scoped commit, as close-out item 2 in `SKILL.md` does. Stage by explicit path only the paths the writer's reports name as changed inside the cleanup's Files, then `git commit -m "[AI] <what the edits change>" -- <those paths>`. The message never names the cleanup step or a part number. No path changed → no commit, and the hash is `none`. Then append the `done` entry. `Declined:` gives each ID its reason. Each `Noticed:` finding of the reviews gets one `Queued:` line for the next key, or a `## Found - cleanup` entry when the key was `ship [N]`:
+
+```
+## Cleanup - part 2.1 - done - c3d4e5f
+Resolved: 2/2.3 S2, 2/2.4 N1
+Declined: 2/2.5 S1 - needs a new file
+Left open: none
+Queued: part 2.2 - cleanup part 2.1 R1 nit - svc/export.go:90 - drop the unused alias
+```
+
+## Ledger headings
+
+`## Cleanup - [key] - writer report` and `## Cleanup - [key] - send-back` hold the writer's short report. `## Cleanup review - [key]` and `## Cleanup review - [key] - send-back` keep only the judge's `VERDICT`, `List:`, `Findings:`, `Noticed:`, and `Unverified:` lines. `## Verification - cleanup [key]` keeps a VERIFY's first line and failing-test lines. `## Cleanup - [key] - done - [hash]` closes the key.
+
+## Resume
+
+The **Resume** rules in `SKILL.md` apply. Then, per key:
+- `## Cleanup - [key] - done` in the ledger → never run that key again
+- `## Cleanup - [key] - send-back` → no second send-back. Judge it when its review entry is missing, then go on from "After it" in **Send-back**
+- Neither → rebuild the list with the grep and continue from the last cleanup entry
+
+## CLEANUP prompt
+
+```
+## Cleanup - [key]
+### Part brief
+Read [part brief path] first. It holds the Goal, the project rules, the rubric path, the test commands, and the run rules.
+
+### The list
+Each line is one recorded finding: `Queued: [key] - [source] [finding ID] [level] - [path:line] - [fix]`. Its ID is its source plus its finding ID. A line number may have moved since: trust the text over the number.
+[grep output, verbatim]
+
+### Files
+[the paths the list names; each source task's Files paths, verbatim from the plan; the tests that load a named path]
+
+### Rules
+- Fix each ID or decline it with the reason, editing only the paths under Files. Nothing beyond the list: no adjacent improvement
+- A fix that needs a signature change, a new file, or logic moved between files: decline it with that reason
+- Run only the tests related to the files you changed: [related-test command from the part brief, or "find them by searching the test folder for each changed file's path or exported name"]. Every command runs under a time limit, such as `timeout <seconds>`
+- A stop hook may run the repo's checks when you finish and send a failure back. Fix it inside Files and finish again. Still failing → name it in your report
+- Leave changes unstaged. Do NOT commit. Do NOT edit any file in the plan directory, apart from your report files
+- Do NOT mention the plan anywhere you write: no plan filename, task ID, phase number, or requirement ID
+
+### Report
+Write the full report to [plan dir]/reports/[phase]-cleanup-[key, spaces as hyphens]-writer.md: each ID with what changed and the evidence, or the reason it was declined, then each command run with pass/fail.
+Then return at most 10 lines plus one line per ID:
+- Report: [the file path]
+- Changed: [paths, comma-separated, or none]
+- ID -> fixed | declined, with the evidence or the reason, one line each
+- Tests run: the related-test command, pass/fail with counts
+- Not verified: none, or one line each
+```
+
+## CLOSED-LIST REVIEW prompt
+
+```
+## Cleanup review - [key]
+A writer worked through a closed list of recorded findings. Judge that list and the edit, nothing else. Lines the edit did not touch were already judged. The full suite runs in VERIFY or a later check: do not run it.
+Read [resolved shared rubric path] for finding levels. Mandatory Acceptance criteria: [verbatim, the criteria mapped to the list's source tasks].
+
+### The list
+Each item's ID is its source plus its finding ID.
+[grep output, verbatim]
+
+### The writer's report and the edit
+Read [writer report path]: each ID -> fixed or declined, with the evidence or the reason. Then run `git diff -- [Files paths]` and `git status`. Another task's changes may sit in the same tree: judge only these paths.
+
+### Judge
+1. Each ID -> resolved, remaining, or declined. A decline whose reason the code contradicts is remaining
+2. Report a finding only for a blocker or material defect the edit caused
+3. Any other minor or nit you notice → `Noticed:`, with its location and fix. It is recorded for later, not fixed now
+
+### Output - MAX 10 LINES plus one line per ID and finding
+VERDICT: PASS | FAIL
+List: [ID -> resolved | remaining | declined, with evidence, one per ID]
+Findings: [ID, level, criterion, file:line, trigger and consequence, evidence -> fix, or none]
+Noticed: [ID, level, file:line -> fix, or none]
+Unverified: [required coverage gaps or none]
+```
+
+## SEND-BACK prompt
+
+```
+## Cleanup send-back - [key]
+The judge found items still open after your cleanup. This is the only send-back. Whatever stays open after it is recorded and not fixed in this run.
+
+### Still open
+[each remaining ID and each caused finding, verbatim from the review, with the judge's evidence. A failing check or an `Unverified:` gap: its lines verbatim]
+
+### Rules
+- Fix each item. An `Unverified:` gap needs no edit, only the evidence it asks for, or "none". A caused finding you cannot fix: revert the edit that caused it, and decline its listed ID with the reason
+- A remaining ID you still disagree with: change nothing and state why with evidence
+- The CLEANUP prompt's Rules still hold
+
+### Report
+Write the full report to [plan dir]/reports/[phase]-cleanup-[key, spaces as hyphens]-writer-send-back.md, in the CLEANUP report's shape. Then return at most 10 lines plus one line per item: Report, Changed, item -> fixed | reverted | declined with the evidence or the reason, Tests run.
+```
