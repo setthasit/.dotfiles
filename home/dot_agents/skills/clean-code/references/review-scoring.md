@@ -4,7 +4,7 @@ Use for scored implementation reviews. Reviewers classify findings and give evid
 
 ## Acceptance gates
 
-All gates must hold before a numeric score can pass:
+All gates must hold before a task can pass:
 
 - Every scenario and `Done when` observation assigned to the current task or phase holds. Existing behaviour, contracts, and data remain intact unless the task explicitly changes them.
 - No introduced or exposed reachable crash, data loss, or vulnerability remains. Always report pre-existing security findings separately and follow the `application-security` skill.
