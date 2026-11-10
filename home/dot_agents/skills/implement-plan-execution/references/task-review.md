@@ -2,7 +2,7 @@
 
 When this judge runs: the **Role → agent** table in `SKILL.md`. Spec fidelity comes first: a diff that misses the task fails, however clean its code.
 
-The prompt points the judge at the two lists in `references/review-prompts.md`. Never paraphrase them into the prompt. In task worktrees, [base] is the task's base by **Dispatch** in `references/worktrees.md`, and [tip] its last reported tip.
+The prompt points the judge at the two lists in `references/review-prompts.md`. Never paraphrase them into the prompt. In task worktrees, [base] is the task's base by **Dispatch** in `references/worktrees.md`, and [tip] its last reported tip. Lines marked `(blind test only)` go only to the judge of a leaf with a `Blind test of:` line, by `references/blind-tests.md`.
 
 ## TASK REVIEW prompt
 
@@ -36,6 +36,10 @@ Read the `Done when` lines in [writer report path].
 Read its `Proof:` lines too, never its `Self-check:` line or its self-check items: you apply the lists yourself (writer proof on only)
 A claim, not proof. Check each line against the diff and the tests. Re-run a claimed command when it is cheap and changes no state.
 A red line counts only when it meets the `## Proof` section of the `implement-plan-execution` skill's `references/writer-proof.md`. A test the diff adds for new behaviour with no such line, or with `red not captured`, gains nothing from the claim: judge SPEC 2 on its assertions alone (writer proof on only)
+
+### Blind test (blind test only)
+These tests were written for tasks [IDs] before their code, against contract task [IDs]. Done when is a failing run: each test fails for the reason it states, never on an import, syntax, or fixture error.
+A test that imports, calls, or asserts on a symbol defined only in the Files of tasks [IDs] is a spec finding: a blind test reaches the code through the contract.
 
 ### The change
 Run `git diff -- [Files paths]`, and `git status` for new files. It is unstaged, and another task's changes may sit in the same tree, so review only these paths. Read the tests the diff names to see what they assert. Open a file when the diff cannot answer a question. (shared tree only)
