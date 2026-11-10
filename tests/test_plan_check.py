@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -894,6 +895,15 @@ class OverlapTest(PlanCheckTest):
                 self.assertEqual(code, 2, output)
                 self.assertIn("overlap takes two phase numbers, and only overlap takes them", output)
 
+    def test_a_stray_argument_names_the_command_run(self):
+        plan_dir = self.phases("modify `a`", "modify `b`")
+        for command in ("lint", "status", "shape", "numbers"):
+            with self.subTest(command=command):
+                code, output = self.run_script(command, plan_dir, "1")
+                self.assertEqual(code, 2, output)
+                self.assertIn(f"error: {command} takes no phase numbers", output)
+                self.assertNotIn("overlap takes", output)
+
 
 class ShapeTest(PlanCheckTest):
     SERIAL_WARNING = (
@@ -1188,6 +1198,15 @@ Left open: none
         plan_dir = self.plan({"plan.md": phase_text([leaf("1.1", blocked_by="1.2"), leaf("1.2", blocked_by="1.1")])})
         output = self.numbers_output(plan_dir)
         self.assertIn("  writers at once: n/a: no times recorded; widest disjoint wave n/a: Blocked by cycle\n", output)
+
+    def test_numbers_prints_no_wave_for_a_wave_over_the_cap(self):
+        shared_file_leaves = [leaf(f"1.{index}", files="modify `src/a.py`") for index in range(1, 26)]
+        plan_dir = self.plan({"plan.md": phase_text(shared_file_leaves)})
+        started = time.monotonic()
+        output = self.numbers_output(plan_dir)
+        elapsed = time.monotonic() - started
+        self.assertIn("  writers at once: n/a: no times recorded; widest disjoint wave n/a: a wave over 10 leaves\n", output)
+        self.assertLess(elapsed, 2.0)
 
     def test_numbers_takes_no_status_flags(self):
         plan_dir = self.plan({"plan.md": phase_text([leaf("1.1")])})

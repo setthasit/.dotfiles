@@ -1077,8 +1077,16 @@ def writers_line(phase, times):
         writers = "n/a: no writer marks"
     else:
         writers = f"{times.writers_at_once:.2f}"
-    wave = "n/a: Blocked by cycle" if find_cycle(phase) else widest_disjoint_wave(phase)[0]
-    return f"writers at once: {writers}; widest disjoint wave {wave}"
+    return f"writers at once: {writers}; widest disjoint wave {widest_wave_text(phase)}"
+
+
+def widest_wave_text(phase):
+    if find_cycle(phase):
+        return "n/a: Blocked by cycle"
+    if any(len(wave) > PART_LEAF_CAP for _, wave in phase_waves(phase)):
+        return f"n/a: a wave over {PART_LEAF_CAP} leaves"
+    widest_count, _ = widest_disjoint_wave(phase)
+    return str(widest_count)
 
 
 def count_lines(counts):
@@ -1173,10 +1181,10 @@ def main(argv):
     parser.add_argument("--chains", action="store_true", help=f"status, with --rolling: after the batch line, print a `chain:` line for each batch task that heads a chain of up to {CHAIN_CAP} same-file tasks; a chain's tasks go to one writer, and each counts as a task in flight in --running")
     parser.add_argument("--cap", type=int, metavar="N", help=f"status, with --rolling: at most N tasks in flight, 1 to {WRITER_CAP}, when two phases share the ten slots")
     args = parser.parse_args(argv[1:])
-    lacks_phase_pair = args.command == "overlap" and phase_number_pair(args.arguments) is None
-    has_stray_arguments = args.command not in ("overlap", "mark") and bool(args.arguments)
-    if lacks_phase_pair or has_stray_arguments:
+    if args.command == "overlap" and phase_number_pair(args.arguments) is None:
         parser.error("overlap takes two phase numbers, and only overlap takes them")
+    if args.command not in ("overlap", "mark") and args.arguments:
+        parser.error(f"{args.command} takes no phase numbers")
     refused_flags = REFUSED_FLAGS.get(args.command, ())
     if given_flags(args) & set(refused_flags):
         parser.error(f"{args.command} takes no {or_list(refused_flags)}")
