@@ -1,6 +1,6 @@
 # Fix Rounds
 
-Reached when a decision is FIX or BLOCKED. A round runs in order: snapshot, FIX FORWARD, then the scoped re-review, in one parallel dispatch with a VERIFY when `SKILL.md` step 2 calls for one, with the run-rules exception in `references/part-check.md` for a Tester or Design review. A judge that re-reads the whole task after every edit finds new minors each round, and the task never converges. A re-review judges its prior findings and the edit, nothing else. In rolling dispatch, a round belongs to one task and never waits on another task's round.
+Reached when a decision is FIX or BLOCKED. A round runs in order: snapshot, FIX FORWARD, the proof check by `references/writer-proof.md` when writer proof is on, then the scoped re-review, in one parallel dispatch with a VERIFY when `SKILL.md` step 2 calls for one, with the run-rules exception in `references/part-check.md` for a Tester or Design review. A judge that re-reads the whole task after every edit finds new minors each round, and the task never converges. A re-review judges its prior findings and the edit, nothing else. In rolling dispatch, a round belongs to one task and never waits on another task's round.
 
 ## Snapshot before the edit
 
@@ -36,6 +36,9 @@ Read [resolved shared rubric path]. Mandatory criteria: [verbatim]. Current deci
 - A finding needing a signature change, a new file, or logic moved between files: say so and stop. It is re-scoped as its own task, not a fix
 - Run only the tests related to the files this round touched before reporting, as the CODE prompt's Rules say. Every long command runs under a time limit. Leave changes unstaged. Do NOT commit, edit the plan, or mention the plan anywhere you write
 
+### Self-check and proof (writer proof on only)
+Before you report, follow the Self-check and Proof sections of the `implement-plan-execution` skill's `references/writer-proof.md`: the self-check on the task's whole diff after this edit, [whole-task command from the Snapshot table], and the `Proof:` lines that section names for this round's change, one per test it adds or extends. Your judge's list: [the SPEC list or the MECHANICAL CHECK Judge list, with its file, by `references/writer-proof.md`]
+
 ### Report
 Write the full report to [plan dir]/reports/[phase]-[ID]-writer-fix-[N].md: each finding with what changed and the evidence, findings not addressed and why, each `Done when` line with the command and output that proves it, and each command run.
 
@@ -44,6 +47,8 @@ Then return at most 10 lines plus one line per finding:
 - Finding ID -> changed or declined, with the evidence, one line each
 - Done when: one line per line → holds / does not hold, the command, and the output line that proves it
 - Tests run: the related-test command, pass/fail with counts
+- Self-check: one line, by that file (writer proof on only)
+- Proof: one line per shape that file names, outside the cap (writer proof on only)
 ```
 
 Fresh spawn instead of a resume → prepend these blocks of the CODE prompt in `references/subagent-prompts.md`: **Part brief**, **Task block**, **Scenarios served**, **Must not break**, **Do not touch**, and **Acceptance**. Then add: "The change under review is uncommitted in the working tree, on top of the task's commit when a part check round reopened it. Run [whole-task command from the Snapshot table] to see it."
@@ -73,6 +78,7 @@ Selected for this edit: [IDs]. Kept: [IDs, each accepted as-is or queued, with i
 
 ### The writer's report
 Read [writer fix report path]: each finding ID -> changed or declined, with evidence.
+Read its `Proof:` lines as claims to check, by the `## Proof` section of the `implement-plan-execution` skill's `references/writer-proof.md`. Never read its `Self-check:` line or its self-check items (writer proof on only)
 
 ### The edit
 `git diff -- [Files paths]` and `git status` show the edit only. [whole-task command from the Snapshot table] shows the whole task, for context. Files this task may touch: [Files line, verbatim from the plan]

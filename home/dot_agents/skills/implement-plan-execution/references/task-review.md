@@ -33,7 +33,9 @@ Read [scenario IDs] in [requirements.md path], each block in full.
 
 ### Writer's claimed evidence
 Read the `Done when` lines in [writer report path].
+Read its `Proof:` lines too, never its `Self-check:` line or its self-check items: you apply the lists yourself (writer proof on only)
 A claim, not proof. Check each line against the diff and the tests. Re-run a claimed command when it is cheap and changes no state.
+A red line counts only when it meets the `## Proof` section of the `implement-plan-execution` skill's `references/writer-proof.md`. A test the diff adds for new behaviour with no such line, or with `red not captured`, gains nothing from the claim: judge SPEC 2 on its assertions alone (writer proof on only)
 
 ### The change
 Run `git diff -- [Files paths]`, and `git status` for new files. It is unstaged, and another task's changes may sit in the same tree, so review only these paths. Read the tests the diff names to see what they assert. Open a file when the diff cannot answer a question.
