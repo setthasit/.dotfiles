@@ -17,7 +17,7 @@ This session is the coordinator. It lives longest in the run, so every token it 
 
 | Action | Scope |
 |---|---|
-| Read | plan files; `requirements.md` Goal, Non-goals, Quality bar, Security scope, and Acceptance only; `progress.md` tail; subagent briefs and reports; the two scoring files; package manifests, CI config, and the repo's `.agents/readiness.md` at setup. Read a skill's reference file with the file-read tool, one file per read, never through a shell command or chained with `cd` or `git` |
+| Read | plan files; `requirements.md` Goal, Non-goals, Quality bar, Security scope, and Acceptance only; `progress.md` tail and, at a red full-suite run, back to the latest green full-suite entry, or to `## Phase started` when none (**Red suite**, `references/part-check.md`); subagent briefs and reports; the two scoring files; package manifests, CI config, and the repo's `.agents/readiness.md` at setup. Read a skill's reference file with the file-read tool, one file per read, never through a shell command or chained with `cd` or `git` |
 | Edit | plan checkboxes and structural plan edits; `progress.md`; the part brief in the plan directory's `briefs/` |
 | Run | `python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py` `lint` and `status` on the plan directory; `bash ~/.agents/hooks/writer-checks.sh --status` at setup; `grep '^## Security note'` on the ledger at ship; `grep '^Queued: '` on the ledger at a cleanup |
 | Spawn, message | dispatch and message subagents; message your lead |
@@ -48,6 +48,7 @@ Every dispatch picks its agent and prompt from this table. Prompts named in capi
 | Design review | `uxui-design-review` | beside the part's Tester, when a task in the part changed a web UI or mobile screen. Never for a TUI or CLI | DESIGN REVIEW, `references/part-check.md` |
 | Context brief | `scout` | `Read first` is missing or stale, or the area is unfamiliar | SCOUT |
 | Diagnose | `scout` | the third failed review on one task (step 4) | DIAGNOSE, `references/fix-round.md` |
+| Attribution | `scout` | a red full-suite run that **Red suite** cannot attribute by `Files` | ATTRIBUTE, `references/part-check.md` |
 | Cleanup | `task` writer, or `uxui-designer` when the list holds a Design review finding, then a `reviewer` judge | queue close: a part's last task closed, or the ship scored, and the queue holds a line | CLEANUP, CLOSED-LIST REVIEW, and SEND-BACK, `references/cleanup.md` |
 | Ship reviewer | `ship-reviewer` | the last task of the phase's last part is committed. Rolling mode: its last close-out, with nothing in flight | SHIP REVIEW, `references/ship.md` |
 | Craft pass | `tester` when the phase touched a surface a human operates, otherwise `ship-reviewer` | once per phase, at ship, beside the ship review | CRAFT, `references/ship.md` |
