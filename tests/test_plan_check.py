@@ -32,8 +32,8 @@ REQUIREMENTS = """\
 OUTLINE = "# Phase {n}: Later\n\nStatus: outline\n\n## Goal\n\nLater work.\n\n**Serves**: R1.S2\n"
 
 
-def leaf(leaf_id, done=False, blocked_by="none", files=None, serves="R1.S1"):
-    return {"id": leaf_id, "done": done, "blocked_by": blocked_by, "files": files or f"modify `src/{leaf_id}.py`", "serves": serves}
+def leaf(leaf_id, done=False, blocked_by="none", files=None, serves="R1.S1", extra=()):
+    return {"id": leaf_id, "done": done, "blocked_by": blocked_by, "files": files or f"modify `src/{leaf_id}.py`", "serves": serves, "extra": extra}
 
 
 def checkbox_lines(leaves):
@@ -53,6 +53,7 @@ def detail_lines(item):
         f"Serves: {item['serves']}",
         f"Files: {item['files']}",
         f"Blocked by: {item['blocked_by']}",
+        *item["extra"],
         "Read first: `src/x.py:1` (pattern)",
         "Change: do it",
         "Done when: `test_x` passes",
@@ -913,6 +914,108 @@ class ShapeTest(PlanCheckTest):
                 code, output = self.run_script("shape", plan_dir, *extra)
                 self.assertEqual(code, 2, output)
                 self.assertIn("shape takes no --running, --rolling, or --chains", output)
+
+
+class ContractAndBlindTestLintTest(PlanCheckTest):
+    INTERNAL_CONTRACT = "Contract: internal - `Port` and `send(rows)` in `src/1.1.py`"
+    COSTLY_KINDS = ("published interface", "storage shape", "seam")
+    DECISIONS_HEADER = "### Decisions\n\n| Decision | Chosen | Alternatives | Why |\n|---|---|---|---|\n"
+
+    def contract_leaves(self, contract=INTERNAL_CONTRACT, second_consumer_blocked_by="1.1"):
+        return [
+            leaf("1.1", extra=[contract]),
+            leaf("1.2", blocked_by="1.1 (codes against its port)"),
+            leaf("1.3", blocked_by=second_consumer_blocked_by),
+        ]
+
+    def blind_test_plan(self, blocked_by="1.1", targets="1.2, 1.3", files="create `tests/test_flow.py`", parts=None):
+        blind_test = leaf("1.4", blocked_by=blocked_by, files=files, extra=[f"Blind test of: {targets} (end to end)"])
+        return {"plan.md": phase_text([*self.contract_leaves(), blind_test], parts=parts)}
+
+    def test_contract_kind_outside_the_four_fails(self):
+        text = phase_text(self.contract_leaves("Contract: service - `Port` in `src/1.1.py`"))
+        expected = (
+            "1.1 `Contract:` kind 'service' is not one of `published interface`, `storage shape`, `seam`, `internal`: "
+            "start the line with one of them, then ` - ` and the interface"
+        )
+        self.assert_lint_error({"plan.md": text}, expected)
+
+    def test_costly_contract_without_a_decisions_row_fails(self):
+        decisions = self.DECISIONS_HEADER + "| Retry rule for 1.2 | Mirror 1.1 | None | Simpler |\n\n### Risks\n\n| 1.1 | a table outside Decisions |\n\n"
+        for kind in self.COSTLY_KINDS:
+            with self.subTest(kind=kind):
+                text = decisions + phase_text(self.contract_leaves(f"Contract: {kind} - `Port` in `src/1.1.py`"))
+                expected = (
+                    f"1.1 is a {kind} contract that no `### Decisions` row names: run the design-it-twice procedure "
+                    "of the `codebase-design` skill, then record its pick in a row whose first cell names 1.1"
+                )
+                self.assert_lint_error({"plan.md": text}, expected)
+
+    def test_costly_contract_named_in_decisions_passes(self):
+        decisions = self.DECISIONS_HEADER + "| Port shape for 1.1 (settle 1) | A queue | A callback | Fewer moving parts |\n\n"
+        for kind in self.COSTLY_KINDS:
+            with self.subTest(kind=kind):
+                text = decisions + phase_text(self.contract_leaves(f"Contract: {kind} - `Port` in `src/1.1.py`"))
+                self.assertEqual(self.run_script("lint", self.plan({"plan.md": text})), (0, "clean\n"))
+
+    def test_internal_contract_needs_no_decisions_row(self):
+        for separator in ("-", "–", "—"):
+            with self.subTest(separator=separator):
+                text = phase_text(self.contract_leaves(f"Contract: internal {separator} `Port` in `src/1.1.py`"))
+                self.assertEqual(self.run_script("lint", self.plan({"plan.md": text})), (0, "clean\n"))
+
+    def test_contract_with_one_consumer_warns(self):
+        code, output = self.run_script("lint", self.plan({"plan.md": phase_text(self.contract_leaves(second_consumer_blocked_by="none"))}))
+        self.assertEqual(code, 0, output)
+        expected = (
+            "warn: 1.1 is a contract that 1 task(s) wait on: a contract serves two or more consumers, "
+            "so block each consumer by 1.1 or drop its `Contract:` line\nclean\n"
+        )
+        self.assertTrue(output.endswith(expected), output)
+
+    def test_consumers_blocked_by_each_other_warn(self):
+        leaves = [*self.contract_leaves(second_consumer_blocked_by="1.1, 1.2"), leaf("1.4")]
+        code, output = self.run_script("lint", self.plan({"plan.md": phase_text(leaves)}))
+        self.assertEqual(code, 0, output)
+        expected = (
+            "warn: 1.3 is blocked by 1.2, and both consume contract 1.1: consumers of one contract "
+            "run side by side unless they share a file, so cut the edge unless they do\n"
+        )
+        self.assertEqual(output.count(expected), 1, output)
+        self.assertTrue(output.endswith("clean\n"), output)
+
+    def test_blind_test_against_its_contract_passes(self):
+        self.assertEqual(self.run_script("lint", self.plan(self.blind_test_plan())), (0, "clean\n"))
+
+    def test_blind_test_blocked_by_a_non_contract_fails(self):
+        cases = (
+            ("none", "1.4 is a blind test blocked by no contract: block it by the `Contract:` tasks it codes against"),
+            ("1.1, 1.2", "1.4 is a blind test blocked by 1.2, which has no `Contract:` line: block it by its contracts only"),
+        )
+        for blocked_by, expected in cases:
+            with self.subTest(blocked_by=blocked_by):
+                self.assert_lint_error(self.blind_test_plan(blocked_by=blocked_by), expected)
+
+    def test_blind_test_naming_fewer_than_two_tasks_fails(self):
+        cases = (
+            ("1.2", "1.4 `Blind test of:` names 1 task(s): a blind test spans two or more tasks, so name them or drop the line"),
+            ("1.2, 9.9", "1.4 `Blind test of:` names unknown task 9.9: name tasks of this phase"),
+            ("1.2, 1.4", "1.4 `Blind test of:` names itself: name only the tasks whose code it tests"),
+        )
+        for targets, expected in cases:
+            with self.subTest(targets=targets):
+                self.assert_lint_error(self.blind_test_plan(targets=targets), expected)
+
+    def test_blind_test_in_another_part_than_its_tasks_fails(self):
+        expected = "1.4 is a blind test in part 1.2, but 1.2, a task it tests, is in part 1.1: put a blind test in the part of the tasks it tests"
+        self.assert_lint_error(self.blind_test_plan(parts=[("a", 3), ("b", 1)]), expected)
+
+    def test_blind_test_sharing_a_path_with_its_tasks_fails(self):
+        expected = (
+            "1.4 shares `Files` path src/1.3.py with 1.3, a task it tests: "
+            "a blind test writes only its own test files, so drop the path from one of them"
+        )
+        self.assert_lint_error(self.blind_test_plan(files="create `tests/test_flow.py`; modify `./src/1.3.py`"), expected)
 
 
 class SeparatorTest(PlanCheckTest):

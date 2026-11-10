@@ -18,6 +18,10 @@ WRITER_CAP = 10
 CHAIN_CAP = 3
 GIT_TIMEOUT_SECONDS = 10
 DETAIL_KEYS = ("Serves", "Files", "Blocked by", "Read first", "Change", "Done when")
+OPTIONAL_DETAIL_KEYS = ("Contract", "Blind test of")
+COSTLY_CONTRACT_KINDS = ("published interface", "storage shape", "seam")
+CONTRACT_KINDS = (*COSTLY_CONTRACT_KINDS, "internal")
+DECISIONS_HEADING = "### Decisions"
 
 DASH = r"\s+[—–-]\s+"
 PHASE_FILE = re.compile(r"^phase-(\d+)(-.*)?\.md$")
@@ -26,7 +30,7 @@ LEAF_LINE = re.compile(r"^\s+- \[([ x])\] (\d+\.\d+):")
 CHECKBOX_LIKE = re.compile(r"^\s*[-*]\s*\[[\sxX]*\](?!\()")
 PART_HEADING = re.compile(r"^### Part (\d+\.\d+):[ \t]*(.*)")
 DETAIL_HEADING = re.compile(r"^#### (\d+\.\d+):")
-DETAIL_FIELD = re.compile(rf"^({'|'.join(DETAIL_KEYS)}):\s*(.*)$")
+DETAIL_FIELD = re.compile(rf"^({'|'.join(DETAIL_KEYS + OPTIONAL_DETAIL_KEYS)}):\s*(.*)$")
 TASK_ID = re.compile(r"\b\d+\.\d+\b")
 BACKTICKED = re.compile(r"`([^`]+)`")
 PARENTHETICAL = re.compile(r"\([^)]*\)")
@@ -71,6 +75,19 @@ class Leaf:
     def paths(self):
         return {os.path.normpath(LINE_SUFFIX.sub("", path)) for path in self.raw_paths()}
 
+    def is_contract(self):
+        return "Contract" in (self.fields or {})
+
+    def contract_kind(self):
+        return re.split(DASH, self.fields["Contract"], maxsplit=1)[0].strip()
+
+    def is_blind_test(self):
+        return "Blind test of" in (self.fields or {})
+
+    def blind_test_targets(self):
+        text = PARENTHETICAL.sub("", self.fields["Blind test of"])
+        return list(dict.fromkeys(TASK_ID.findall(text)))
+
 
 @dataclass
 class Part:
@@ -90,6 +107,7 @@ class Phase:
     leaves: dict = field(default_factory=dict)
     parts: list = field(default_factory=list)
     details: dict = field(default_factory=dict)
+    decision_ids: set = field(default_factory=set)
     bad_checkboxes: list = field(default_factory=list)
     duplicate_leaves: list = field(default_factory=list)
     empty_parents: list = field(default_factory=list)
@@ -129,6 +147,10 @@ class Finding:
         return f"{self.path.name}:{self.line}: {level}: {self.message}"
 
 
+def first_table_cell(row):
+    return row.split("|")[1]
+
+
 def parse_phase(path, number):
     phase = Phase(number, path)
     part = None
@@ -136,12 +158,15 @@ def parse_phase(path, number):
     parent = None
     leaves_per_parent = {}
     in_fence = False
+    in_decisions = False
     for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if line.lstrip().startswith(FENCES):
             in_fence = not in_fence
             continue
         if in_fence:
             continue
+        if line.startswith("#"):
+            in_decisions = line.rstrip() == DECISIONS_HEADING
         if line.startswith("Status: outline"):
             phase.outline = True
         elif line.startswith("**Serves**"):
@@ -170,6 +195,8 @@ def parse_phase(path, number):
             phase.details[detail_id] = (line_no, {})
         elif line.startswith("#"):
             detail_id = None
+        elif in_decisions and line.startswith("|"):
+            phase.decision_ids.update(TASK_ID.findall(first_table_cell(line)))
         elif detail_id and (detail := DETAIL_FIELD.match(line)):
             phase.details[detail_id][1][detail[1]] = detail[2].strip()
     phase.empty_parents = [parent for parent, count in leaves_per_parent.items() if count == 0]
@@ -348,6 +375,67 @@ def lint_parts(phase, findings):
                 findings.append(Finding(phase.path, leaf.detail_line or leaf.line, f"{leaf.id} is blocked by {blocker} in a later part"))
 
 
+def lint_contract(phase, leaf, findings):
+    line = leaf.detail_line
+    kind = leaf.contract_kind()
+    if kind not in CONTRACT_KINDS:
+        kinds = ", ".join(f"`{name}`" for name in CONTRACT_KINDS)
+        findings.append(Finding(phase.path, line, f"{leaf.id} `Contract:` kind {kind!r} is not one of {kinds}: start the line with one of them, then ` - ` and the interface"))
+    elif kind in COSTLY_CONTRACT_KINDS and leaf.id not in phase.decision_ids:
+        findings.append(Finding(phase.path, line, (
+            f"{leaf.id} is a {kind} contract that no `{DECISIONS_HEADING}` row names: run the design-it-twice procedure "
+            f"of the `codebase-design` skill, then record its pick in a row whose first cell names {leaf.id}"
+        )))
+    consumers = [other for other in phase.leaves.values() if other.id != leaf.id and leaf.id in other.blockers()]
+    if len(consumers) < 2:
+        findings.append(Finding(phase.path, line, (
+            f"{leaf.id} is a contract that {len(consumers)} task(s) wait on: a contract serves two or more consumers, "
+            f"so block each consumer by {leaf.id} or drop its `Contract:` line"
+        ), is_error=False))
+    for first, second in itertools.combinations(consumers, 2):
+        for waiter, waited_on in ((first, second), (second, first)):
+            if waited_on.id in waiter.blockers():
+                findings.append(Finding(phase.path, waiter.detail_line, (
+                    f"{waiter.id} is blocked by {waited_on.id}, and both consume contract {leaf.id}: consumers of one contract "
+                    f"run side by side unless they share a file, so cut the edge unless they do"
+                ), is_error=False))
+
+
+def lint_blind_test(phase, leaf, findings):
+    line = leaf.detail_line
+    targets = leaf.blind_test_targets()
+    if len(targets) < 2:
+        findings.append(Finding(phase.path, line, f"{leaf.id} `Blind test of:` names {len(targets)} task(s): a blind test spans two or more tasks, so name them or drop the line"))
+    if not leaf.blockers():
+        findings.append(Finding(phase.path, line, f"{leaf.id} is a blind test blocked by no contract: block it by the `Contract:` tasks it codes against"))
+    for blocker_id in leaf.blockers():
+        blocker = phase.leaves.get(blocker_id)
+        if blocker and blocker_id != leaf.id and not blocker.is_contract():
+            findings.append(Finding(phase.path, line, f"{leaf.id} is a blind test blocked by {blocker_id}, which has no `Contract:` line: block it by its contracts only"))
+    for target_id in targets:
+        target = phase.leaves.get(target_id)
+        if target_id == leaf.id:
+            findings.append(Finding(phase.path, line, f"{leaf.id} `Blind test of:` names itself: name only the tasks whose code it tests"))
+        elif target is None:
+            findings.append(Finding(phase.path, line, f"{leaf.id} `Blind test of:` names unknown task {target_id}: name tasks of this phase"))
+        else:
+            lint_blind_test_target(phase, leaf, target, findings)
+
+
+def lint_blind_test_target(phase, leaf, target, findings):
+    line = leaf.detail_line
+    if target.part != leaf.part:
+        findings.append(Finding(phase.path, line, (
+            f"{leaf.id} is a blind test in part {leaf.part}, but {target.id}, a task it tests, is in part {target.part}: "
+            "put a blind test in the part of the tasks it tests"
+        )))
+    for path in sorted(leaf.paths() & target.paths()):
+        findings.append(Finding(phase.path, line, (
+            f"{leaf.id} shares `Files` path {path} with {target.id}, a task it tests: "
+            "a blind test writes only its own test files, so drop the path from one of them"
+        )))
+
+
 def lint_phase(phase, scenarios, repo_root, findings):
     if phase.outline:
         lint_outline(phase, findings)
@@ -366,8 +454,12 @@ def lint_phase(phase, scenarios, repo_root, findings):
     for leaf in phase.leaves.values():
         if leaf.fields is None:
             findings.append(Finding(phase.path, leaf.line, f"{leaf.id} has no `#### {leaf.id}:` details block"))
-        else:
-            lint_leaf_fields(phase, leaf, scenarios, repo_root, findings)
+            continue
+        lint_leaf_fields(phase, leaf, scenarios, repo_root, findings)
+        if leaf.is_contract():
+            lint_contract(phase, leaf, findings)
+        if leaf.is_blind_test():
+            lint_blind_test(phase, leaf, findings)
     cycle = find_cycle(phase)
     if cycle:
         findings.append(Finding(phase.path, 1, f"`Blocked by` cycle: {' -> '.join(cycle)}"))
