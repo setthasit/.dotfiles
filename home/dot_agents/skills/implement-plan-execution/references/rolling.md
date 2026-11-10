@@ -4,7 +4,7 @@ Reached when **Dispatch mode** in `SKILL.md` is rolling. Each task moves through
 
 ## In flight
 
-A task is in flight from its first dispatch, an approach check or its writer, until its close-out commit. A task under review or in a fix round is still in flight: its edits sit uncommitted in the shared tree. In flight means dispatched by this session.
+A task is in flight from its first dispatch, an approach check or its writer, until its close-out commit. A task under review or in a fix round is still in flight: its edits sit uncommitted in the shared tree, or in task-worktree mode as commits in its own worktree. In flight means dispatched by this session.
 
 **Ceiling**: at most ten tasks in flight, so at most ten writers run. With ten in flight, start nothing until one closes.
 
@@ -23,7 +23,7 @@ The third failed review on one task goes to the Diagnose scout by step 4. It hol
 
 ## Close-out in pass order
 
-A task closes in the turn its PASS is scored, by step 5 items 1 to 3 unchanged, even while an earlier task in plan order is still under review. Each closed task gets its own commit and its own `done` entry. The commit names its paths, `git commit -m "[AI] ..." -- <the task's touched paths>` by item 2: a task in a fix round has its snapshot staged in the shared index, and a plain `commit` would take it. Item 4's re-run of `status` is the `--rolling` fill below.
+A task closes in the turn its PASS is scored, by step 5 items 1 to 3 unchanged, even while an earlier task in plan order is still under review. In task-worktree mode its integration comes first, by **Integrate and close** in `references/worktrees.md`. Each closed task gets its own commit and its own `done` entry. The commit names its paths, `git commit -m "[AI] ..." -- <the task's touched paths>` by item 2: a task in a fix round has its snapshot staged in the shared index, and a plain `commit` would take it. Item 4's re-run of `status` is the `--rolling` fill below.
 
 ## Fill free slots
 
@@ -33,7 +33,7 @@ After every close-out, and at any wake with fewer than ten tasks in flight, run:
 python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py status <plan dir> --rolling --running <every in-flight ID, comma-separated>
 ```
 
-Every `status` call in rolling mode carries `--rolling`, the part's first dispatch included: without it the script caps the `batch:` line at three. Dispatch exactly its `batch:` line in one parallel dispatch, each leaf by step 1, a `Risk:` line through its approach check first. `batch: none` → dispatch nothing. Never pick a leaf yourself and never widen the line: the script holds the blocker, shared-path, and ceiling rules. A `status --rolling` call that leaves out an in-flight ID offers that task again.
+Every `status` call in rolling mode carries `--rolling`, the part's first dispatch included: without it the script caps the `batch:` line at three. Dispatch exactly its `batch:` line in one parallel dispatch, each leaf by step 1, a `Risk:` line through its approach check first. In task-worktree mode **Dispatch** in `references/worktrees.md` also applies. `batch: none` → dispatch nothing. Never pick a leaf yourself and never widen the line: the script holds the blocker, shared-path, and ceiling rules. A `status --rolling` call that leaves out an in-flight ID offers that task again.
 
 ## The full suite runs on a quiet tree
 

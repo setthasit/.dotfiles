@@ -19,9 +19,9 @@ This session is the coordinator. It lives longest in the run, so every token it 
 |---|---|
 | Read | plan files; `requirements.md` Goal, Non-goals, Quality bar, Security scope, and Acceptance only; `progress.md` tail and, at a red full-suite run, back to the latest green full-suite entry, or to `## Phase started` when none (**Red suite**, `references/part-check.md`); subagent briefs and reports; the two scoring files; package manifests, CI config, and the repo's `.agents/readiness.md` at setup. Read a skill's reference file with the file-read tool, one file per read, never through a shell command or chained with `cd` or `git` |
 | Edit | plan checkboxes and structural plan edits; `progress.md`; the part brief in the plan directory's `briefs/` |
-| Run | `python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py` `lint` and `status` on the plan directory; `bash ~/.agents/hooks/writer-checks.sh --status` at setup; `grep '^## Security note'` on the ledger at ship; `grep '^Queued: '` on the ledger at a cleanup |
+| Run | `python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py` `lint` and `status` on the plan directory; `bash ~/.agents/hooks/writer-checks.sh --status` at setup; `grep '^## Security note'` on the ledger at ship; `grep '^Queued: '` on the ledger at a cleanup; in task-worktree mode, `rsync -a --update` of a task worktree's `reports/` and `scripts/` into the plan directory, by `references/worktrees.md` |
 | Spawn, message | dispatch and message subagents; message your lead |
-| Git | `status`, `log`, `diff --stat`, `rev-parse --show-toplevel`, `checkout -b`, `checkout <phase branch>`, `add <explicit files>`, `commit -- <explicit files>` |
+| Git | `status`, `log`, `diff --stat`, `rev-parse --show-toplevel`, `checkout -b`, `checkout <phase branch>`, `add <explicit files>`, `commit -- <explicit files>`; in task-worktree mode, by `references/worktrees.md`: `rev-parse HEAD`, `diff --name-only --no-renames <base> <tip>`, `cherry-pick --no-commit <base>..<tip>`, `cherry-pick --abort`, `worktree list`, `worktree unlock <path>`, `worktree remove <path>` (never `--force`), `branch -d <branch>`, and `-C <worktree>` with `status --short [--branch]` or `rev-parse HEAD` |
 | Lane | the steps of the prompt's `Lane` block, and a `Merge base` message from the lead, when the prompt has them |
 
 Everything else is a spawn: reading a source or test file, running a test, lint, build, or the app, diagnosing a failure, reviewing a diff, fixing a finding. Reaching for one of those means a dispatch was skipped.
@@ -56,7 +56,7 @@ Every dispatch picks its agent and prompt from this table. Prompts named in capi
 
 **Security surface**: auth, authorization, crypto, secrets, tenant data, payments, or validation of input that crosses a trust boundary (a request, an upload, a webhook, a message from another service). A guard on a value the repo's own code passes is not one.
 
-Every spawn is fresh per task, with two exceptions. A fix round messages the writer that made the change, then each judge with a selected finding, by `references/fix-round.md`. A cleanup send-back messages the cleanup's writer, then its judge, by `references/cleanup.md`. One is gone → fresh spawn of the same agent. An agent in a row is missing → `task` runs instead and the setup summary says so.
+Every spawn is fresh per task, with two exceptions. A fix round messages the writer that made the change, then each judge with a selected finding, by `references/fix-round.md`. A cleanup send-back messages the cleanup's writer, then its judge, by `references/cleanup.md`. One is gone → fresh spawn of the same agent. In task-worktree mode every writer is a worktree spawn, and a writer whose worktree is gone counts as gone. An agent in a row is missing → `task` runs instead and the setup summary says so.
 
 ## Durable state
 
@@ -107,7 +107,7 @@ Run `references/setup.md` before the first dispatch. `plan_check.py status` is t
 
 | Mode | When | How |
 |---|---|---|
-| Rolling | The host map names a rolling dispatch, and writer checks are on (step 2) | `references/rolling.md` |
+| Rolling | The host map names a rolling dispatch, and writer checks are on (step 2) | `references/rolling.md`, plus `references/worktrees.md` when setup chose task worktrees |
 | Batch | Every other case | Steps 1 to 5 below. The `batch:` line of `plan_check.py status` is the only source of leaves |
 
 ### 1. DISPATCH writers
@@ -170,7 +170,7 @@ Run each fix round by `references/fix-round.md`.
 Close out only with a PASS decision on the latest reviewed diff and green required verification: the batch VERIFY, or with writer checks on, no check the writer reports still failing. Close a batch one task at a time in plan order. A sibling never borrows another task's acceptance.
 
 1. Plan: `- [ ]` → `- [x]` for this task. Read the line back: it shows `- [x] <id>:`
-2. Stage the touched source files by explicit path, never the plan, then `git commit -m "[AI] <imperative summary>" -- <the task's touched paths>` (summary ≤50 chars). The path-scoped `commit -- ` keeps a sibling's fix-round snapshot, staged in the shared index, out of this task's commit. Already committed work with no edits keeps its reviewed hash and gets no empty commit
+2. In task-worktree mode **Integrate and close** in `references/worktrees.md` runs before item 1, and carries items 1 and 2 after its cherry-pick. Stage the touched source files by explicit path, never the plan, then `git commit -m "[AI] <imperative summary>" -- <the task's touched paths>` (summary ≤50 chars). The path-scoped `commit -- ` keeps a sibling's fix-round snapshot, staged in the shared index, out of this task's commit. Already committed work with no edits keeps its reviewed hash and gets no empty commit
 3. Ledger: append the `## <phase>/<id> - done - <hash>` entry. Under queue close, it carries one `Queued:` line per minor and nit still open, by `references/cleanup.md`. The task changed a surface a human operates → the entry adds `Surface: part check pending`, never the writer's word. The part check in `references/part-check.md` records the evidence
 4. Report ≤6 lines: task ID, decision and score, accepted or queued findings, verification, hash, next task. Re-run `plan_check.py status` for the next batch
 
