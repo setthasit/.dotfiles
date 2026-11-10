@@ -61,7 +61,7 @@ Before your first edit, read the Self-check and Proof sections of the `implement
 You work in a worktree of your own. Before your first edit, read the Writer section of the `implement-plan-execution` skill's `references/worktrees.md`, and follow it. Base: [base commit]. Plan directory, relative to your worktree root: [relative plan dir].
 
 ### Blind test (blind test only)
-You write the tests for tasks [IDs] before their code exists, against contract task [IDs] alone. Read their task blocks, their scenarios, the contract's Files outside the bar list, and the symbols its `Contract:` line names.
+You write the tests for tasks [IDs] before their code exists, against contract task [IDs] alone. Read their task blocks, their scenarios, the contracts' Files outside the bar list, and the symbols and signatures their `Contract:` and `Change:` lines state, from the plan.
 Never open, search, diff, or `git show` these paths at any commit, or look in another writer's worktree: [bar list, by **Dispatch** in `references/blind-tests.md`].
 Your tests fail until those tasks land: a run of your own test cases failing for the reason Done when states is your done line, reported as the part brief says. Fix every other failure.
 

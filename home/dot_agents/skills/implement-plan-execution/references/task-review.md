@@ -39,7 +39,7 @@ A red line counts only when it meets the `## Proof` section of the `implement-pl
 
 ### Blind test (blind test only)
 These tests were written for tasks [IDs] before their code, against contract task [IDs]. Done when is a failing run: each test fails for the reason it states, never on an import, syntax, or fixture error.
-A test that imports, calls, or asserts on a symbol defined only in the Files of tasks [IDs] is a spec finding: a blind test reaches the code through the contract.
+A test that imports, calls, or asserts on a symbol defined only in the Files of tasks [IDs] and named on no contract's `Contract:` line is a spec finding: a blind test reaches the code through the contract.
 
 ### The change
 Run `git diff -- [Files paths]`, and `git status` for new files. It is unstaged, and another task's changes may sit in the same tree, so review only these paths. Read the tests the diff names to see what they assert. Open a file when the diff cannot answer a question. (shared tree only)

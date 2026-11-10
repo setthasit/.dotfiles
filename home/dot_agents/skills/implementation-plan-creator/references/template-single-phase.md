@@ -77,7 +77,7 @@ Serves: R1.S1, R1.S2
 Files: create `{test path}`
 Blocked by: 1.1
 Blind test of: 2.2, 2.3
-Read first: `{contract path:line}` (the interface under test); `{existing integration test path:line}` (fixture and setup style)
+Read first: `{contract path:line outside its tasks' Files}` (the interface under test); `{existing integration test path:line}` (fixture and setup style)
 Change: one test per scenario served, through the real entry point, asserting real values
 Done when: `{test command}` fails, each test on a contract stub, none on an import, syntax, or fixture error; every scenario in Serves has a test
 

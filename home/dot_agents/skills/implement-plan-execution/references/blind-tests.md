@@ -32,7 +32,7 @@ The blind test closes on PASS with its tests red, by the usual close-out. Its `d
 
 ## Review
 
-The judge follows the TASK REVIEW lines marked `(blind test only)` in `references/task-review.md`. Each test fails for the reason its `Done when` states. A test that imports, calls, or asserts on a symbol that only its tasks' `Files` define is a spec finding. A judge never sees a writer's reads, so it judges what writing without them leaves in the diff.
+The judge follows the TASK REVIEW lines marked `(blind test only)` in `references/task-review.md`. Each test fails for the reason its `Done when` states. A test that imports, calls, or asserts on a symbol defined only in its tasks' `Files` and named on no contract's `Contract:` line is a spec finding. A judge never sees a writer's reads, so it judges what writing without them leaves in the diff.
 
 ## Part gate
 

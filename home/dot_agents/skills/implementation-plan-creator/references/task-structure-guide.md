@@ -121,6 +121,7 @@ A test spanning several leaves is a blind test of them, written without sight of
 
 - Number it right after its contract, or first in its part when the contract sits in an earlier part, so the fill starts it before the leaves it names
 - It sits in the same part as every leaf it names, and shares no `Files` path with them
+- Its `Read first` names no path its tasks' `Files` hold, a contract stub file included: its writer reads the contract's symbols from the plan
 - `Done when` is a run that fails for a stated reason, each test on a contract stub: the `Write acceptance tests` row above. Its tests must pass before the part ends
 
 ## Task Ordering
