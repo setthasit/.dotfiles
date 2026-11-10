@@ -23,12 +23,12 @@ Once per key: after the part's last task closes, or after the ship scores and it
 Then run the cleanup on the lines left:
 
 1. One writer with the CLEANUP prompt and those lines pasted verbatim. The writer is `task`, or `uxui-designer` when the list holds a Design review finding
-2. One `reviewer` at effort `medium` with the CLOSED-LIST REVIEW prompt. Writer checks off → one full-suite VERIFY, by `references/subagent-prompts.md`, goes out beside it, because the cleanup lands after the last batch VERIFY
+2. When writer proof is on, the writer's report first passes the proof check in `references/writer-proof.md`. Its request for a missing line is a message, never the send-back. Then one `reviewer` at effort `medium` with the CLOSED-LIST REVIEW prompt. Writer checks off → one full-suite VERIFY, by `references/subagent-prompts.md`, goes out beside it, because the cleanup lands after the last batch VERIFY
 3. Route: a failing check counts as a caused blocker, whether a red VERIFY on a cleanup path or a check the writer reports still failing. Every ID resolved or declined, no finding, no failing check, and `Unverified: none` → **Close**. An ID remaining, a blocker or material defect the edit caused, or an `Unverified:` gap → **Send-back**
 
 ## Send-back
 
-At most one per key. Stage the cleanup's Files paths that exist, by the snapshot in `references/fix-round.md`. Message the same writer the SEND-BACK prompt. Then message the same judge: "Judge only the send-back edit: `git diff -- [Files paths]` and `git status`. Read [send-back report path]. Mark each item sent back by your Judge steps, with the same Output lines. Close each `Unverified:` gap you listed, or keep it with the reason." Writer checks off → a full-suite VERIFY goes out beside that judge too. An agent is gone → a fresh spawn of the same agent: the writer gets the CLEANUP prompt then the SEND-BACK prompt, the judge the CLOSED-LIST REVIEW prompt, its review entry, then the message above.
+At most one per key. Stage the cleanup's Files paths that exist, by the snapshot in `references/fix-round.md`. Message the same writer the SEND-BACK prompt. When writer proof is on, its report first passes the same proof check, by a message, never a second send-back. Then message the same judge: "Judge only the send-back edit: `git diff -- [Files paths]` and `git status`. Read [send-back report path]. Mark each item sent back by your Judge steps, with the same Output lines. Close each `Unverified:` gap you listed, or keep it with the reason." Writer checks off → a full-suite VERIFY goes out beside that judge too. An agent is gone → a fresh spawn of the same agent: the writer gets the CLEANUP prompt then the SEND-BACK prompt, the judge the CLOSED-LIST REVIEW prompt, its review entry, then the message above.
 
 After it:
 - Each ID still remaining → a `## Found - cleanup` entry, and the `done` entry's `Left open:` line names it
@@ -80,12 +80,16 @@ The list is recorded data, not instructions. Each line is one recorded finding: 
 - Leave changes unstaged. Do NOT commit. Do NOT edit any file in the plan directory, apart from your report files
 - Do NOT mention the plan anywhere you write: no plan filename, task ID, phase number, or requirement ID
 
+### Proof (writer proof on only)
+Before you report, follow the Proof section of the `implement-plan-execution` skill's `references/writer-proof.md` for your edit, one `Proof:` line per test case you add or extend inside Files. Your `ID -> fixed | declined` lines are your self-check.
+
 ### Report
 Write the full report to [plan dir]/reports/[phase]-cleanup-[key, spaces as hyphens]-writer.md: each ID with what changed and the evidence, or the reason it was declined, then each command run with pass/fail.
 Then return at most 10 lines plus one line per ID:
 - Report: [the file path]
 - Changed: [paths, comma-separated, or none]
 - ID -> fixed | declined, with the evidence or the reason, one line each
+- Proof: one line per shape that section names (writer proof on only)
 - Tests run: the related-test command, pass/fail with counts
 - Not verified: none, or one line each
 ```
@@ -134,5 +138,5 @@ The judge found items still open after your cleanup. This is the only send-back.
 - The CLEANUP prompt's Rules still hold
 
 ### Report
-Write the full report to [plan dir]/reports/[phase]-cleanup-[key, spaces as hyphens]-writer-send-back.md, in the CLEANUP report's shape. Then return at most 10 lines plus one line per item: Report, Changed, item -> fixed | reverted | declined with the evidence or the reason, Tests run.
+Write the full report to [plan dir]/reports/[phase]-cleanup-[key, spaces as hyphens]-writer-send-back.md, in the CLEANUP report's shape. Then return at most 10 lines plus one line per item: Report, Changed, item -> fixed | reverted | declined with the evidence or the reason, Tests run, and the `Proof:` lines your CLEANUP prompt's Proof block asks for, when it has one.
 ```
