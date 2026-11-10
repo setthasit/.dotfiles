@@ -53,7 +53,7 @@ The plan gives pointers and shapes, not code to paste. Read the files in Read fi
 Every line under Done when holds, verified by you. Stop there, even if you see more to do. Report it instead. Cannot reach Done when inside Files → stop and report. Do not widen the task.
 
 ### Self-check and proof (writer proof on only)
-Before you report, follow the Self-check and Proof sections of the `implement-plan-execution` skill's `references/writer-proof.md`. Your judge's list: [the SPEC list or the MECHANICAL CHECK Judge list, with its file, as `references/writer-proof.md` names it].
+Before your first edit, read the Self-check and Proof sections of the `implement-plan-execution` skill's `references/writer-proof.md`: Proof asks for runs before the source changes. Before you report, add the lines they name. Your judge's list: [the SPEC list or the MECHANICAL CHECK Judge list, with its file, as `references/writer-proof.md` names it].
 
 ### Rules
 - Implement ONLY this task. No extra features, no drive-by refactors

@@ -37,7 +37,7 @@ Read [resolved shared rubric path]. Mandatory criteria: [verbatim]. Current deci
 - Run only the tests related to the files this round touched before reporting, as the CODE prompt's Rules say. Every long command runs under a time limit. Leave changes unstaged. Do NOT commit, edit the plan, or mention the plan anywhere you write
 
 ### Self-check and proof (writer proof on only)
-Before you report, follow the Self-check and Proof sections of the `implement-plan-execution` skill's `references/writer-proof.md`: the self-check on the task's whole diff after this edit, [whole-task command from the Snapshot table], and the `Proof:` lines that section names for this round's change, one per test it adds or extends. Your judge's list: [the SPEC list or the MECHANICAL CHECK Judge list, with its file, by `references/writer-proof.md`]
+Before this round's first edit, read the Self-check and Proof sections of the `implement-plan-execution` skill's `references/writer-proof.md`: Proof asks for runs before the source changes. Before you report, add the self-check on the task's whole diff after this edit, [whole-task command from the Snapshot table], and the `Proof:` lines that section names for this round's change, one per test it adds or extends. Your judge's list: [the SPEC list or the MECHANICAL CHECK Judge list, with its file, by `references/writer-proof.md`]
 
 ### Report
 Write the full report to [plan dir]/reports/[phase]-[ID]-writer-fix-[N].md: each finding with what changed and the evidence, findings not addressed and why, each `Done when` line with the command and output that proves it, and each command run.
