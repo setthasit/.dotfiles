@@ -17,18 +17,18 @@ The user is away. A lead agent stands in for the user and spawned you.
 
 - Every point where the skill says "stop and ask" or "ask before pushing", and the ship's "Present" step, is a `QUESTION` for the lead. The lead answers by message, and you continue in the same session. The skill's **Dispatch mode** decides how the `QUESTION` goes out:
   - Batch: it ends your turn with a report to the lead.
-  - Rolling: message your lead with it. Hold only the task it concerns: keep that task's ID in every `status --rolling --running` call until the answer arrives. Keep every other task moving through writer, judge, and close-out. A question that stops the whole part: dispatch nothing new, let running spawns report, then report.
+  - Rolling: message your lead with it, its first line `QUESTION - phase [N], part [N.k]` as **Report** says. Hold only the task it concerns: keep that task's ID in every `status --rolling --running` call until the answer arrives. Keep every other task moving through writer, judge, and close-out. A question that stops the whole part: dispatch nothing new, let running spawns report, then report.
 - In rolling mode, end your turn with a report only for a `HANDOFF`, for a `SHIP`, and for a `QUESTION` when nothing else can move: no spawn of yours is running, and the question stops the whole part or `status --rolling --running` prints `batch: none`. A `QUESTION` already sent by message goes out again as that report.
 - The setup summary is not a stop. Every setup check clean → proceed to the first dispatch.
 - The lead records its answers in `progress.md`. Do not record them again.
 - Never push, open a PR, or merge a PR. The lead ships the phase.
 - In batch mode, never write a status line while a spawn of yours is running. Text you end a turn with can reach the lead as your final report. Report only when every spawn you started has reported back.
-- In rolling mode, a turn you end while a spawn of yours is running waits for the next report. End that turn with no text: no status line, no report. While spawns run, message your lead for anything it must see.
+- In rolling mode, a turn you end while a spawn of yours is running waits for the next report. End that turn with no text: no status line, no report. While spawns run, message your lead for anything it must see. Every such message's first line names `phase [N], part [N.k]` from your prompt's `## Run part` heading, after `QUESTION - ` for a question.
 
 ## Report
 
 One of these three. Each starts with its keyword on the first line.
 
-- `QUESTION`: the decision needed, what the plan and `requirements.md` say about it, the options you weighed, and your recommendation. At most 15 lines.
+- `QUESTION`: by message or as a report, the first line reads `QUESTION - phase [N], part [N.k]`, copied from your prompt's `## Run part` heading. Then the decision needed, what the plan and `requirements.md` say about it, the options you weighed, and your recommendation. At most 15 lines.
 - `HANDOFF`: the skill's part report from `references/ship.md` step 4, and the handoff hash.
 - `SHIP`: the ship reviewer's report verbatim (`VERDICT`, `Suite`, `Unserved scenarios`, findings, PR description draft), a `Security review: PASS` or `Security review: not required` line, every `## Found` entry, and every `Unverified:` line of the phase.
