@@ -304,7 +304,7 @@ describe('band helpers', () => {
   })
 
   test('shortens a deep plan path to its last two folders', async () => {
-    expect(shortPath('/Users/me/Development/game/document/demo')).toBe('…/document/demo')
+    expect(shortPath('/home/me/Development/game/document/demo')).toBe('…/document/demo')
     expect(shortPath('/work/demo')).toBe('/work/demo')
   })
 
