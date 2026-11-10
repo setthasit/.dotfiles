@@ -29,11 +29,10 @@ The plan is a hypothesis written before the code existed.
 | Ambiguous requirement or hidden decision (schema, contract, rounding, authz) | Ask. Never guess on data or security semantics |
 | New required work discovered | New task in the plan, not smuggled into the current one |
 | Task is really three tasks | Split it in the plan first, then execute the first |
-| A new task, split, `Reconcile`, or ship-review task pushes a part past six leaves | Move whole parent tasks with no `[x]` leaf to the next part, cascading forward, never one leaf of a parent. No next part → add one after the last. A parent over six leaves → split it into two parents first. A plan without parts gains part headings. Write or edit the `Ends with:` line of every part that changed. No room left in part 3 → the next two rows |
-| A fourth part would be needed for ship-review fix tasks | Standing approval from the user: add part `[N].4: Ship fixes` holding only those tasks, without asking. Append a `## Ruling` naming the findings. The ship runs again after it |
-| A fourth part would be needed for any other reason | Stop and ask: the phase is two features. Split it in the plan with the user's approval |
+| A new task, split, `Reconcile`, or ship-review task pushes a part past ten leaves | Move whole parent tasks with no `[x]` leaf to the next part, cascading forward, never one leaf of a parent. No next part → add one after the last. A parent over ten leaves → split it into two parents first. A plan without parts gains part headings. Write or edit the `Ends with:` line of every part that changed |
+| Ship-review findings need fix tasks | Standing approval from the user: add a part `Ship fixes` after the last part, numbered next, holding only those tasks, without asking. Append a `## Ruling` naming the findings. The ship runs again after it |
 | Shared helper must be extracted first | Own task, sequenced before its consumers |
-| A writer reports it needs a file another batched leaf owns | Both leaves' `Files` were wrong: stop the batch, fix `Files` and `Blocked by` in the plan, re-dispatch serially |
+| A writer reports it needs a file another leaf owns, whether that leaf is batched or already running | Both leaves' `Files` were wrong. Start no further leaf that touches either path, let the other running leaves finish, fix `Files` and `Blocked by` in the plan, then go on. The leaf that reported leaves the running set and is dispatched again when `status` offers it |
 | A leaf's `Blocked by` edge turns out not to exist | Drop the edge in the plan, so the next resume can batch it |
 | Bug in code outside the task | `## Found` in the ledger. Own fix with a regression test, never folded into a feature task |
 | Requirement changed after approval | Change protocol: `## Ruling` in the ledger, `requirements.md` change log, affected pending tasks edited, affected done tasks get a `Reconcile` task |

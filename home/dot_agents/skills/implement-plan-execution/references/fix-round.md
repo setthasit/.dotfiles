@@ -1,6 +1,6 @@
 # Fix Rounds
 
-Reached when a decision is FIX or BLOCKED. A round runs in order: snapshot, FIX FORWARD, then the scoped re-review, in one parallel dispatch with a VERIFY when `SKILL.md` step 2 calls for one, with the run-rules exception in `references/part-check.md` for a Tester or Design review. A judge that re-reads the whole task after every edit finds new minors each round, and the task never converges. A re-review judges its prior findings and the edit, nothing else.
+Reached when a decision is FIX or BLOCKED. A round runs in order: snapshot, FIX FORWARD, then the scoped re-review, in one parallel dispatch with a VERIFY when `SKILL.md` step 2 calls for one, with the run-rules exception in `references/part-check.md` for a Tester or Design review. A judge that re-reads the whole task after every edit finds new minors each round, and the task never converges. A re-review judges its prior findings and the edit, nothing else. In rolling dispatch, a round belongs to one task and never waits on another task's round.
 
 ## Snapshot before the edit
 
