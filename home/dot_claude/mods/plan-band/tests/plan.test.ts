@@ -61,6 +61,13 @@ describe('findPlanDirInCommand', () => {
     })
   })
 
+  test('reads the plan dir of a rolling status call that lists running leaves', async () => {
+    expect(findPlanDirInCommand(`${STATUS_SCRIPT} status .plans/feature --rolling --running 2.1,2.3`)).toEqual({
+      dir: '.plans/feature',
+      cdDir: null,
+    })
+  })
+
   test('ignores a lint call and unrelated commands', async () => {
     expect(findPlanDirInCommand(`${STATUS_SCRIPT} lint .plans/feature1`)).toBe(null)
     expect(findPlanDirInCommand('git status')).toBe(null)

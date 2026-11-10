@@ -240,11 +240,17 @@ class StatusTest(PlanCheckTest):
         self.assertIn("state: run-part", output)
         self.assertIn("part: whole phase  0/6  ends after 1.6, then ship", output)
         self.assertIn("ready: 1.1 1.2 1.4 1.5 1.6", output)
-        self.assertIn("batch: 1.1 1.4 1.5 1.6\n", output)
+        self.assertIn("batch: 1.1 1.4 1.5\n", output)
         self.assertIn("branch: none yet", output)
 
-    def test_batch_stops_at_the_writer_cap(self):
-        output = self.status_output({"plan.md": phase_text(self.disjoint_leaves(11))})
+    def test_batch_stops_at_three(self):
+        output = self.status_output({"plan.md": phase_text(self.disjoint_leaves(4))})
+        self.assertIn("ready: 1.1 1.2 1.3 1.4\n", output)
+        self.assertIn("batch: 1.1 1.2 1.3\n", output)
+
+    def test_rolling_batch_stops_at_the_writer_cap(self):
+        code, output = self.run_script("status", self.plan({"plan.md": phase_text(self.disjoint_leaves(11))}), "--rolling")
+        self.assertEqual(code, 0, output)
         self.assertIn("batch: 1.1 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 1.10\n", output)
 
     def test_batch_stays_inside_the_current_part(self):
@@ -260,10 +266,18 @@ class StatusTest(PlanCheckTest):
     def disjoint_leaves(self, count):
         return [leaf(f"1.{n}") for n in range(1, count + 1)]
 
-    def status_with_running(self, leaves, running):
-        code, output = self.run_script("status", self.plan({"plan.md": phase_text(leaves)}), "--running", running)
+    def rolling_status(self, text, running):
+        code, output = self.run_script("status", self.plan({"plan.md": text}), "--rolling", "--running", running)
         self.assertEqual(code, 0, output)
         return output
+
+    def test_running_leaves_take_slots_from_the_batch_of_three(self):
+        plan_dir = self.plan({"plan.md": phase_text(self.disjoint_leaves(5))})
+        for running, batch in (("1.1", "1.2 1.3"), ("1.1,1.2,1.3", "none")):
+            with self.subTest(running=running):
+                code, output = self.run_script("status", plan_dir, "--running", running)
+                self.assertEqual(code, 0, output)
+                self.assertIn(f"batch: {batch}\n", output)
 
     def test_running_leaves_and_their_paths_are_skipped(self):
         leaves = [
@@ -273,48 +287,46 @@ class StatusTest(PlanCheckTest):
             leaf("1.4"),
             leaf("1.5"),
         ]
-        output = self.status_with_running(leaves, "1.1")
+        output = self.rolling_status(phase_text(leaves), "1.1")
         self.assertIn("ready: 1.2 1.4 1.5\n", output)
         self.assertIn("batch: 1.4 1.5\n", output)
 
     def test_batch_fills_only_free_slots(self):
-        output = self.status_with_running(self.disjoint_leaves(12), "1.1,1.2,1.3,1.4,1.5,1.6,1.7")
+        output = self.rolling_status(phase_text(self.disjoint_leaves(12)), "1.1,1.2,1.3,1.4,1.5,1.6,1.7")
         self.assertIn("ready: 1.8 1.9 1.10 1.11 1.12\n", output)
         self.assertIn("batch: 1.8 1.9 1.10\n", output)
 
     def test_ten_running_leaves_leave_no_slot(self):
-        output = self.status_with_running(self.disjoint_leaves(11), ",".join(f"1.{n}" for n in range(1, 11)))
+        output = self.rolling_status(phase_text(self.disjoint_leaves(11)), ",".join(f"1.{n}" for n in range(1, 11)))
         self.assertIn("ready: 1.11\n", output)
         self.assertIn("batch: none\n", output)
 
     def test_repeated_running_id_takes_one_slot(self):
-        output = self.status_with_running(self.disjoint_leaves(11), " 1.1, 1.1 ,")
+        output = self.rolling_status(phase_text(self.disjoint_leaves(11)), " 1.1, 1.1 ,")
         self.assertIn("batch: 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 1.10\n", output)
 
     def test_unknown_running_id_exits_2(self):
         plan_dir = self.plan({"plan.md": phase_text([leaf("1.1", done=True), leaf("1.2")])})
         for running in ("9.9", "1.1"):
             with self.subTest(running=running):
-                code, output = self.run_script("status", plan_dir, "--running", f"1.2,{running}")
+                code, output = self.run_script("status", plan_dir, "--rolling", "--running", f"1.2,{running}")
                 self.assertEqual(code, 2, output)
                 self.assertIn(f"error: --running names {running}", output)
 
     def test_leaf_without_paths_waits_while_others_run(self):
         text = phase_text([leaf("1.1"), leaf("1.2"), leaf("1.3")]).replace("Files: modify `src/1.2.py`", "Files: none")
-        code, output = self.run_script("status", self.plan({"plan.md": text}), "--running", "1.1")
-        self.assertEqual(code, 0, output)
+        output = self.rolling_status(text, "1.1")
         self.assertIn("ready: 1.2 1.3\n", output)
         self.assertIn("batch: none\n", output)
 
     def test_running_leaf_without_paths_runs_alone(self):
         text = phase_text([leaf("1.1"), leaf("1.2")]).replace("Files: modify `src/1.1.py`", "Files: none")
-        code, output = self.run_script("status", self.plan({"plan.md": text}), "--running", "1.1")
-        self.assertEqual(code, 0, output)
+        output = self.rolling_status(text, "1.1")
         self.assertIn("ready: 1.2\n", output)
         self.assertIn("batch: none\n", output)
 
     def test_nothing_ready_while_tasks_run_says_so(self):
-        output = self.status_with_running([leaf("1.1"), leaf("1.2", blocked_by="1.1")], "1.1")
+        output = self.rolling_status(phase_text([leaf("1.1"), leaf("1.2", blocked_by="1.1")]), "1.1")
         self.assertIn("ready: none: open tasks are running or wait on blockers that are not done\n", output)
         self.assertIn("batch: none\n", output)
 

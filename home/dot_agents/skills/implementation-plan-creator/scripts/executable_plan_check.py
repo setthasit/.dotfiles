@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 PART_LEAF_CAP = 10
+BATCH_CAP = 3
 WRITER_CAP = 10
 DETAIL_KEYS = ("Serves", "Files", "Blocked by", "Read first", "Change", "Done when")
 
@@ -454,16 +455,16 @@ def ready_leaves(phase, part_id, running_ids):
     return ready
 
 
-def free_slots(running):
+def free_slots(running, writer_cap):
     runs_alone = any(not leaf.paths() for leaf in running)
     if runs_alone:
         return 0
-    return WRITER_CAP - len(running)
+    return writer_cap - len(running)
 
 
-def pick_batch(phase, part_id, running):
+def pick_batch(phase, part_id, running, writer_cap):
     ready = ready_leaves(phase, part_id, {leaf.id for leaf in running})
-    slots = free_slots(running)
+    slots = free_slots(running, writer_cap)
     batch = []
     claimed = set().union(*(leaf.paths() for leaf in running))
     for leaf in ready:
@@ -528,7 +529,7 @@ def attention_items(phase, ledger, lint_errors):
     return items
 
 
-def run_part_lines(phase, ledger, running):
+def run_part_lines(phase, ledger, running, writer_cap):
     lines = []
     branch = ledger.branches.get(phase.number)
     lines.append(f"branch: {branch}" if branch else "branch: none yet: create it and append `## Phase started`")
@@ -539,7 +540,7 @@ def run_part_lines(phase, ledger, running):
         done = sum(leaf.done for leaf in part_leaves)
         label = part.id if part else "whole phase"
         lines.append(f"part: {label}  {done}/{len(part_leaves)}  ends after {part_leaves[-1].id}, then {'ship' if is_last else 'handoff'}")
-    ready, batch = pick_batch(phase, part.id if part else None, running)
+    ready, batch = pick_batch(phase, part.id if part else None, running, writer_cap)
     if not phase.leaves:
         lines.append("ready: none: the phase has no leaf tasks")
     else:
@@ -549,7 +550,7 @@ def run_part_lines(phase, ledger, running):
     return lines
 
 
-def status(plan_dir, only=None, running_ids=()):
+def status(plan_dir, only=None, running_ids=(), rolling=False):
     phases = load_phases(plan_dir)
     ledger = read_ledger(plan_dir)
     lint_errors = sum(finding.is_error for finding in lint_phases(plan_dir, phases, ledger))
@@ -569,7 +570,8 @@ def status(plan_dir, only=None, running_ids=()):
     lines.append(f"current: phase {phase.number}  {phase.path.name}")
     lines.append(f"state: {state}")
     if state == "run-part":
-        lines.extend(run_part_lines(phase, ledger, running))
+        writer_cap = WRITER_CAP if rolling else BATCH_CAP
+        lines.extend(run_part_lines(phase, ledger, running, writer_cap))
     elif state == "ship-resume":
         lines.append(f"branch: {ledger.branches.get(phase.number)}")
     items = attention_items(phase, ledger, lint_errors)
@@ -591,6 +593,7 @@ def main(argv):
     parser.add_argument("phases", nargs="*", type=int, help="overlap: the two phase numbers")
     parser.add_argument("--phase", type=int, help="status: report this phase instead of the first open one")
     parser.add_argument("--running", type=leaf_id_list, default=[], help="status: comma-separated IDs of tasks with a writer running, as in 2.1,2.3")
+    parser.add_argument("--rolling", action="store_true", help=f"status: allow up to {WRITER_CAP} writers at once instead of a batch of {BATCH_CAP}")
     args = parser.parse_args(argv[1:])
     if (args.command == "overlap") != (len(args.phases) == 2):
         parser.error("overlap takes two phase numbers, and only overlap takes them")
@@ -607,7 +610,7 @@ def main(argv):
             lines = overlap_lines(args.plan_dir, *args.phases)
             print("\n".join(lines) or "overlap: none")
             return 1 if lines else 0
-        print("\n".join(status(args.plan_dir, args.phase, args.running)))
+        print("\n".join(status(args.plan_dir, args.phase, args.running, args.rolling)))
         return 0
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
