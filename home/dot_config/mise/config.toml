@@ -12,11 +12,10 @@ lua = "5.5.1"
 ruby = "4.0.7"
 rust = "1.98.1"
 
-# Editor. Pinned here rather than Homebrew so the version travels to Linux.
-neovim = "0.12.5"
+# Neovim and herdr come from Omarchy's packages, so pacman owns them.
 
-# CLIs pinned to an exact version instead of tracking a global Homebrew HEAD.
-# Bump deliberately, not with `brew upgrade`.
+# CLIs pinned to an exact version instead of tracking whatever pacman ships.
+# Bump deliberately, not with `omarchy update`.
 terraform = "1.14.3"
 opentofu = "1.12.6"
 kubectl = "1.37.0"
@@ -27,23 +26,24 @@ atlas = "0.38.0"
 buf = "1.61.0"
 golangci-lint = "2.13.2"
 k6 = "2.2.0"
-tuist = "4.109.1"
 stripe = "1.33.0"
-herdr = "0.9.0"
 
-# Agent CLIs. A pin only holds with the tool's own updater off: DISABLE_AUTOUPDATER
-# in ~/.claude/settings.json, OPENCODE_DISABLE_AUTOUPDATE in ~/.zshrc.
+# No aarch64 Arch package, so mise supplies them. shellcheck also runs in CI.
+shellcheck = "0.11.0"
+"aqua:golang-migrate/migrate" = "4.20.1"
+"npm:http-server" = "14.1.1"
+"npm:@sentry/wizard" = "9.1.0"
+
+# Agent CLIs. Omarchy declares these at "latest" with a 4h auto_update in
+# /etc/mise/conf.d/omarchy-tools.toml. A pin here replaces that entry, auto_update
+# included, while Omarchy's account wrappers still apply. CI checks the agent
+# config against these exact versions. A pin also needs the tool's own updater off:
+# DISABLE_AUTOUPDATER in ~/.claude/settings.json, OPENCODE_DISABLE_AUTOUPDATE in ~/.bashrc.
 claude = "2.1.321"
 opencode = "1.19.5"
 codex = "0.167.0"
 # ACP bridge for codecompanion.nvim. Pick the release whose claude-agent-sdk matches the claude pin.
 "npm:@agentclientprotocol/claude-agent-acp" = "0.102.0"
-
-# Apple-only toolchain. The os filter keeps `mise install` clean on Linux.
-cocoapods = { version = "1.17.0", os = ["macos"] }
-swiftformat = { version = "0.63.0", os = ["macos"] }
-swiftlint = { version = "0.65.1", os = ["macos"] }
-xcbeautify = { version = "3.2.1", os = ["macos"] }
 
 [settings]
 # Honour .nvmrc in existing repos so per-project node pins keep working.

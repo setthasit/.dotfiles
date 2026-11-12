@@ -1,0 +1,13 @@
+#!/bin/sh
+# packages hash: {{ .packages | toJson | sha256sum }}
+set -eu
+
+if ! command -v omarchy >/dev/null 2>&1; then
+	echo "omarchy not found; this setup targets Omarchy (https://omarchy.org)" >&2
+	exit 1
+fi
+
+# Both install only what is missing and never upgrade an installed package.
+# `omarchy update` stays the one way to upgrade.
+omarchy pkg add{{ range .packages.pacman }} {{ . | squote }}{{ end }}
+omarchy pkg aur add{{ range .packages.aur }} {{ . | squote }}{{ end }}

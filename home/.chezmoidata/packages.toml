@@ -1,0 +1,44 @@
+# Hand-maintained: this file declares intent, not machine state.
+# Add a package when you deliberately want a tool; let pacman resolve dependencies.
+# Script 10 installs what is missing and never upgrades. `omarchy update` upgrades.
+#
+# Omarchy already ships, so nothing here repeats them: docker and compose, fzf,
+# ripgrep, fd, jq, tmux, lazygit, neovim, herdr, tree-sitter-cli, gnupg, ffmpeg,
+# imagemagick, graphviz, ghostscript, libpq (postgresql-libs), mise, and the
+# JetBrainsMono Nerd Font. Through mise it also provides gh and the agent CLIs.
+#
+# A tool with no aarch64 Arch package comes from mise instead: see .config/mise/config.toml.
+[packages]
+# Official repos, installed with `omarchy pkg add`.
+pacman = [
+  # Shell, files
+  "chezmoi",
+  "wget",
+  "rclone",
+  "unrar",
+  # Git
+  "mercurial",
+  # Repo checks. shellcheck has no aarch64 package, so mise pins it.
+  "gitleaks",
+  # Containers and Kubernetes. kubectl, helm, and k9s are pinned by mise.
+  "crane",
+  "argocd",
+  # Cloud provider CLIs
+  "azure-cli",
+  "doctl",
+  # Diagrams and documents
+  "d2",
+  # Crypto and key management
+  "step-cli",
+  # Python CLI installs
+  "python-pipx",
+  # Android platform tools (adb, fastboot)
+  "android-tools",
+]
+
+# AUR, built with `omarchy pkg aur add`. Each one lists aarch64 in its PKGBUILD.
+aur = [
+  "google-cloud-cli",
+  "mongosh-bin",
+  "mongodb-tools-bin",
+]
