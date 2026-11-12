@@ -11,12 +11,14 @@ deno = "2.4.3"
 ruby = "4.0.7"
 rust = "1.98.1"
 
-# Omarchy owns these, so none is pinned here: neovim, herdr, and lua from pacman;
-# the agent CLIs (claude, codex, opencode), gh, and uv from /etc/mise/conf.d/omarchy-tools.toml,
-# which installs the latest release and updates it every four hours.
+# neovim, herdr, and lua come from pacman, so none is pinned here.
 
-# CLIs pinned to an exact version instead of tracking whatever pacman ships.
-# Bump deliberately, not with `omarchy update`.
+# CLIs pinned to an exact version. Bump deliberately, not with `omarchy update`.
+claude = "2.1.322"
+codex = "0.167.2"
+opencode = "2.2.7"
+gh = "2.103.3"
+uv = "0.13.6"
 terraform = "1.14.3"
 opentofu = "1.12.6"
 kubectl = "1.37.0"
@@ -35,7 +37,7 @@ shellcheck = "0.11.0"
 "npm:http-server" = "14.1.1"
 "npm:@sentry/wizard" = "9.1.0"
 
-# ACP bridge for codecompanion.nvim. Tracks latest, like the claude Omarchy installs.
+# ACP bridge for codecompanion.nvim.
 "npm:@agentclientprotocol/claude-agent-acp" = "latest"
 
 [settings]
