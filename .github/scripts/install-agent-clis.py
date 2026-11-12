@@ -3,11 +3,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+from ci_common import mise_pin
 
-# Omarchy installs the agent CLIs at their latest release and updates them every
-# four hours, so CI checks the config against the latest release too.
+
 for tool in sys.argv[1:]:
-    subprocess.run(["mise", "install", f"{tool}@latest"], stdout=sys.stderr, check=True)
-    binary = subprocess.run(["mise", "which", "--tool", f"{tool}@latest", tool],
+    pinned = f"{tool}@{mise_pin(tool)}"
+    subprocess.run(["mise", "install", pinned], stdout=sys.stderr, check=True)
+    binary = subprocess.run(["mise", "which", "--tool", pinned, tool],
                             capture_output=True, text=True, check=True).stdout.strip()
     print(Path(binary).parent)

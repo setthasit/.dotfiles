@@ -38,7 +38,7 @@ shellcheck = "0.11.0"
 "npm:@sentry/wizard" = "9.1.0"
 
 # ACP bridge for codecompanion.nvim.
-"npm:@agentclientprotocol/claude-agent-acp" = "latest"
+"npm:@agentclientprotocol/claude-agent-acp" = "0.106.0"
 
 [settings]
 # Honour .nvmrc in existing repos so per-project node pins keep working.

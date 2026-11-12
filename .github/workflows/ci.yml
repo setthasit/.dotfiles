@@ -40,7 +40,7 @@ jobs:
           mise use --global chezmoi@latest gitleaks@latest "shellcheck@$shellcheck_pin"
           echo "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims" >> "$GITHUB_PATH"
 
-      - name: Install the latest agent CLIs, as Omarchy does
+      - name: Install the pinned agent CLIs
         run: python3 .github/scripts/install-agent-clis.py codex opencode claude >> "$GITHUB_PATH"
 
       - name: Scan history for secrets

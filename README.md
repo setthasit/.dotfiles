@@ -76,7 +76,7 @@ Omarchy owns a file unless this repo manages it. chezmoi never touches a file it
 | Themes | Every colour scheme, through `omarchy theme set` | Nothing. Claude Code uses the `custom:omarchy` theme, OpenCode keeps Omarchy's `system` theme, and the status line uses terminal palette slots |
 | Neovim | The LazyVim starter, `lua/plugins/theme.lua` (the active theme), theme hot reload, transparency, `config/remote_clipboard.lua` | Language extras in `lazyvim.json`, `codecompanion.nvim`, `d2`, `denols`, the Go test adapter, `options.lua` with relative numbers and autoformat on |
 | herdr | The package and `~/.config/herdr/config.toml`: keys, theme, and layout | The agent-state hooks for Claude Code and Codex, and bash completion, from script 30 |
-| Agent CLIs | `claude`, `codex`, and `opencode` at their latest release through mise, updated every four hours, and the account switcher | Their config: roles, permissions, MCP servers, and skills |
+| Agent CLIs | The account switcher | `claude`, `codex`, and `opencode` pinned through mise, and their config: roles, permissions, MCP servers, and skills |
 | Agent skills | `omarchy`, `omarchy-app`, and `diagnose-crash`, linked into `~/.claude/skills`, `~/.agents/skills`, and `~/.codex/skills` | The shared skills in `home/dot_agents/skills/`. `chezmoi apply` leaves Omarchy's links in place, and `.chezmoiignore` keeps them out of the repo |
 | Git | `~/.config/git/config`: aliases, rebase on pull, histogram diffs | `~/.gitconfig`: identity, the work include, and GitLab over SSH. `~/.gitconfig` wins where both set a key |
 
@@ -89,10 +89,10 @@ OpenCode's `cli.json` stays Omarchy's. `modify_cli.json` merges in only the noti
 - mise owns language runtimes and every CLI whose version a project or CI has to match. A tool moves to mise when a repo needs to pin it.
 - A tool with no aarch64 Arch package comes from mise, so it installs from a prebuilt binary: `shellcheck`, `golang-migrate`, `http-server`, and `sentry-wizard`.
 - Nothing in `packages.toml` repeats what Omarchy installs. Its header lists those. Omarchy's own lists are `/usr/share/omarchy/install/*.packages`.
-- The agent CLIs are Omarchy's. `/etc/mise/conf.d/omarchy-tools.toml` declares `claude`, `codex`, `opencode`, `gh`, `uv`, and `node` at `latest`, and mise updates the agents every four hours. Their own updaters stay off so only mise moves them: `DISABLE_AUTOUPDATER` in Claude Code's `settings.json`, `check_for_update_on_startup = false` for Codex, and `"update": "disable"` for OpenCode.
+- `claude`, `codex`, `opencode`, `gh`, and `uv` are pinned in `home/dot_config/mise/config.toml`. `home/dot_config/mise/miserc.toml` makes mise skip Omarchy's `/etc/mise/conf.d/omarchy-tools.toml`, which would install them and `node` at `latest`, update the agents every four hours, and offer 25 more tools on first use, 19 of them agent CLIs. `omarchy-mise-default-tools enable` brings that list back until the next `chezmoi apply`. The agents' own updaters stay off so only a pin moves them: `DISABLE_AUTOUPDATER` in Claude Code's `settings.json`, `check_for_update_on_startup = false` for Codex, and `"update": "disable"` for OpenCode.
 - Omarchy's `mup` alias upgrades every mise tool that is not pinned. It never moves a pin.
 - Neovim, herdr, ruby, and lua come from Omarchy's packages. Never run `herdr update`. Let `omarchy update` move it.
-- Three runtimes overlap with Omarchy on purpose. The `node` pins replace Omarchy's `latest` entry for the same mise tool. The `python` and `ruby` pins sit beside pacman's `python` 3.14 and `ruby` 3.4, which Omarchy's own tools need, and win in an interactive shell because `mise activate` puts them first. Drop a pin to use Omarchy's version instead.
+- Two runtimes overlap with Omarchy on purpose. The `python` and `ruby` pins sit beside pacman's `python` 3.14 and `ruby` 3.4, which Omarchy's own tools need, and win in an interactive shell because `mise activate` puts them first. Drop a pin to use Omarchy's version instead.
 - A project pins its own versions in its `.mise.toml`. `.nvmrc` files are honoured.
 
 `watchman` and `tinkey` from the old macOS setup are left out: neither has an aarch64 Arch package or a mise backend.
@@ -102,7 +102,7 @@ OpenCode's `cli.json` stays Omarchy's. `modify_cli.json` merges in only the noti
 `nvim` is LazyVim. Omarchy sets the colorscheme and reloads it when `omarchy theme set` runs.
 
 - Its LazyVim extras are nvim-cmp, yanky, prettier, the test core, dot, mini-hipatterns, and the astro, cmake, docker, dotnet, elixir, git, go, helm, java, json, kotlin, markdown, python, sql, svelte, tailwind, toml, and yaml language extras.
-- `codecompanion.nvim` chats with Claude Code through `claude-agent-acp`, which mise keeps at its latest release like the `claude` Omarchy installs. `<leader>aa` toggles the chat.
+- `codecompanion.nvim` chats with Claude Code through `claude-agent-acp`, pinned in mise beside `claude`. `<leader>aa` toggles the chat.
 - `lazyvim.json` and `lazy-lock.json` are managed. LazyVim rewrites them when you toggle an extra or update a plugin, and the Omarchy theme plugins join the lock on first start. `chezmoi diff` shows that change until you run `chezmoi re-add`.
 
 ## Agents
@@ -159,7 +159,7 @@ A file that needs a home path uses `{{ .chezmoi.homeDir }}` in a `.tmpl` source.
 ## CI
 
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request, on an Ubuntu runner with mise. Each step's `name` says what it checks.
-It installs the latest `claude`, `codex`, and `opencode`, the releases Omarchy would install. The OpenCode check drives OpenCode 2 against a local fake model to test delegation, resumes, and file permissions.
+It installs the `claude`, `codex`, and `opencode` versions pinned in `home/dot_config/mise/config.toml`. The OpenCode check drives OpenCode 2 against a local fake model to test delegation, resumes, and file permissions.
 gitleaks only detects a secret after the push. Turn on GitHub push protection to block one before it lands.
 
 From the repo root, with the mise pins on `PATH`:
