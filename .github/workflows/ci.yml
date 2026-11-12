@@ -40,8 +40,8 @@ jobs:
           mise use --global chezmoi@latest gitleaks@latest "shellcheck@$shellcheck_pin"
           echo "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims" >> "$GITHUB_PATH"
 
-      - name: Install the pinned agent CLIs
-        run: python3 .github/scripts/install-pinned-clis.py codex opencode claude >> "$GITHUB_PATH"
+      - name: Install the latest agent CLIs, as Omarchy does
+        run: python3 .github/scripts/install-agent-clis.py codex opencode claude >> "$GITHUB_PATH"
 
       - name: Scan history for secrets
         run: gitleaks git . --redact --no-banner
@@ -106,3 +106,4 @@ jobs:
           git ls-files -z '*.sh' | xargs -0 shellcheck "$SANDBOX_HOME"/scripts/*.sh
           # Omarchy's sourced files exist only on an Omarchy machine.
           shellcheck --shell=bash --exclude=SC1091 home/dot_bashrc home/dot_bashrc.local.example
+          shellcheck home/dot_config/opencode/modify_cli.json

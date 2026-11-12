@@ -3,9 +3,10 @@
 # Script 10 installs what is missing and never upgrades. `omarchy update` upgrades.
 #
 # Omarchy already ships, so nothing here repeats them: docker and compose, fzf,
-# ripgrep, fd, jq, tmux, lazygit, neovim, herdr, tree-sitter-cli, gnupg, ffmpeg,
-# imagemagick, graphviz, ghostscript, libpq (postgresql-libs), mise, and the
-# JetBrainsMono Nerd Font. Through mise it also provides gh and the agent CLIs.
+# ripgrep, fd, jq, tmux, lazygit, neovim, herdr, tree-sitter-cli, ffmpeg,
+# imagemagick, ruby, lua, libpq (postgresql-libs), mise, and the JetBrainsMono
+# Nerd Font. gnupg comes with pacman. Through mise it also provides node, gh, uv,
+# and the agent CLIs. See /usr/share/omarchy/install/*.packages for the full list.
 #
 # A tool with no aarch64 Arch package comes from mise instead: see .config/mise/config.toml.
 [packages]
@@ -26,8 +27,11 @@ pacman = [
   # Cloud provider CLIs
   "azure-cli",
   "doctl",
-  # Diagrams and documents
+  # Diagrams and documents. graphviz and ghostscript are on Omarchy only as
+  # dependencies of other packages, so they are listed to keep them.
   "d2",
+  "graphviz",
+  "ghostscript",
   # Crypto and key management
   "step-cli",
   # Python CLI installs
