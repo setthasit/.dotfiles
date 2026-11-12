@@ -1,31 +1,33 @@
 # dotfiles
 
-The setup of one macOS (Apple Silicon) development machine, managed with [chezmoi](https://chezmoi.io).
-It holds the shell, the terminal, two Neovim profiles, Homebrew packages, language runtimes, and the config of three coding agents: Claude Code, Codex, and OpenCode.
+The setup of one [Omarchy](https://omarchy.org) development machine (Arch Linux, Hyprland), managed with [chezmoi](https://chezmoi.io).
+It layers personal config on top of what Omarchy ships: the bash additions, Neovim plugins and language extras, Arch packages, language runtimes, and the config of three coding agents: Claude Code, Codex, and OpenCode.
+Omarchy keeps the desktop, the terminal, the prompt, and every theme and colour scheme. This repo sets none of them.
 No secret, name, email, or home path is committed.
 
 ## New machine
 
+Install Omarchy first. Then:
+
 ```sh
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-brew install chezmoi
+omarchy pkg add chezmoi
 chezmoi init --apply https://github.com/setthasit/.dotfiles.git
-cp ~/.zshrc.local.example ~/.zshrc.local && chmod 600 ~/.zshrc.local
-$EDITOR ~/.zshrc.local   # fill in the secrets, see Secrets below
-exec zsh
+cp ~/.bashrc.local.example ~/.bashrc.local && chmod 600 ~/.bashrc.local
+$EDITOR ~/.bashrc.local   # fill in the secrets, see Secrets below
+exec bash
 ```
 
 `chezmoi init` asks once for your git name, git email, and work repo directory.
-`--apply` writes every managed file and clones oh-my-zsh and powerlevel10k.
-It then runs the four bootstrap scripts in `home/`, in this order:
+`--apply` writes every managed file, then runs the bootstrap scripts in `home/`, in this order:
 
-1. `run_onchange_after_10-brew-bundle.sh.tmpl` installs the `Brewfile` and never upgrades a package that is already installed.
+1. `run_onchange_after_10-packages.sh.tmpl` installs the packages in `home/.chezmoidata/packages.toml` with `omarchy pkg add` and `omarchy pkg aur add`. Both skip what is installed and never upgrade. It asks for your sudo password.
 2. `run_onchange_after_20-mise-install.sh.tmpl` installs every pin in the mise config.
-3. `run_onchange_after_30-herdr-integrations.sh.tmpl` installs herdr's agent-state hooks for Claude Code and Codex.
+3. `run_onchange_after_30-herdr-integrations.sh.tmpl` installs herdr's agent-state hooks for Claude Code and Codex, and herdr's bash completion.
 4. `run_onchange_after_40-claude-mcp.sh.tmpl` registers the shared MCP (Model Context Protocol) servers with Claude Code.
 
 chezmoi runs a script again when its rendered text changes.
-Scripts 10 to 30 embed a hash of the `Brewfile` or the mise config. Script 40 embeds the `claude` path and the server list.
+Script 10 embeds a hash of the package list, script 20 a hash of the mise config, script 30 the installed herdr version, and script 40 the `claude` path and the server list.
+After `omarchy update` moves herdr, run `chezmoi apply` so script 30 regenerates the hooks for the new version.
 
 The clone uses HTTPS because the new machine has no SSH key yet.
 To push from it later, run `chezmoi cd`, then `git remote set-url origin git@github.com:setthasit/.dotfiles.git`.
@@ -34,85 +36,84 @@ To push from it later, run `chezmoi cd`, then `git remote set-url origin git@git
 
 | Task | Command |
 |---|---|
-| Edit a managed file | `chezmoi edit ~/.zshrc`, then `chezmoi apply` |
-| Adopt a file changed in place | `chezmoi add ~/.zshrc` |
+| Edit a managed file | `chezmoi edit ~/.bashrc`, then `chezmoi apply` |
+| Adopt a file changed in place | `chezmoi add ~/.bashrc` |
 | Adopt a change to a file rendered from a `.tmpl` source | `chezmoi diff <file>`, then merge it into the source by hand |
 | Delete a managed file | Delete it from `home/` and add its target path to `home/.chezmoiremove`. `chezmoi apply` never removes a file that only vanished from the source |
 | See local drift | `chezmoi status` or `chezmoi diff` |
 | Pull changes from another machine | `chezmoi update` |
-| Add a Homebrew package | Install it, then add one line to `Brewfile` by hand |
+| Add an Arch package | Add it to `pacman` or `aur` in `home/.chezmoidata/packages.toml`, then `chezmoi apply` |
 | Pin a CLI with mise | `mise use -g <tool>@<version>`, then `chezmoi add ~/.config/mise/config.toml` |
-| Remove a package | Delete its `Brewfile` line, then follow [Removing a package](#removing-a-package) |
-| Check the Brewfile against this machine | `brew bundle check --verbose` |
-| Start Docker | `colima start`. colima runs the daemon the `docker` CLI talks to |
+| Remove a package | Delete its line, then `sudo pacman -Rs <package>`. Nothing removes it for you |
+| Upgrade the system | `omarchy update`. Bump a mise pin by hand |
 
 ## Layout
 
 | Path | Holds |
 |---|---|
 | `home/` | The chezmoi source. `.chezmoiroot` points chezmoi here. Every path in this README is relative to the repo root |
-| `home/.chezmoidata/` | Data the templates read: agent roles, MCP servers, denied commands, secret paths, protected agent config |
+| `home/.chezmoidata/` | Data the templates read: Arch packages, agent roles, MCP servers, denied commands, secret paths, protected agent config |
 | `home/.chezmoitemplates/` | Template fragments that several files include |
+| `home/dot_bashrc` | Omarchy's `~/.bashrc`, plus this repo's additions |
+| `home/dot_config/herdr/config.toml.tmpl` | Omarchy's herdr config with this repo's settings merged in. See [On top of Omarchy](#on-top-of-omarchy) |
 | `home/dot_config/ai/AGENTS.md.tmpl` | The agent policy that all three agent hosts load |
 | `home/dot_claude/`, `home/private_dot_codex/`, `home/dot_config/opencode/` | Config for Claude Code, Codex, and OpenCode |
 | `home/dot_claude/mods/plan-band/` | A Claude Code mod that shows the state of a checkbox plan run above the prompt |
 | `home/dot_claude/mods/meter/` | A Claude Code mod that shows cost per agent role, tool timing, context use, and guard blocks |
 | `home/dot_agents/skills/` | The agent skills, rendered to `~/.agents/skills/` |
 | `home/run_onchange_after_*.sh.tmpl` | The four bootstrap scripts |
-| `Brewfile` | Homebrew packages |
 | `docs/agent-configuration.md` | How the agent config fits together, and how to change it |
 | `.github/` | The CI (continuous integration) workflow, its check scripts, and the chezmoi data CI renders with |
 | `tests/` | Unit tests for the plan checker, the skill checker, the image script, and the Claude MCP script |
 
-## Homebrew vs mise
+## On top of Omarchy
 
-- Homebrew owns desktop apps (casks), system libraries, macOS services, and CLI tools that track one global version.
-- mise owns language runtimes, Neovim, and every CLI whose version a project or CI has to match. A tool moves to mise when a repo needs to pin it.
-- Nothing is installed by both.
-- A tool that updates itself is pinned in mise with its updater off. Claude Code has `DISABLE_AUTOUPDATER` in `settings.json`. OpenCode has `OPENCODE_DISABLE_AUTOUPDATE` in `.zshrc`. Codex has `check_for_update_on_startup = false`. herdr has no switch, so never run `herdr update`. Bump its pin instead.
-- `~/.local/bin` comes before mise on `PATH`. Delete a native Claude Code install at `~/.local/bin/claude`, or it shadows the pin.
+Omarchy owns a file unless this repo manages it. chezmoi never touches a file it does not manage.
+
+| Area | Omarchy owns | This repo adds |
+|---|---|---|
+| Shell | bash, starship, zoxide, fzf, its aliases and functions in `/usr/share/omarchy/default/bash/` | `~/.bashrc`: the Omarchy skeleton, `~/.bashrc.local` for secrets, the OpenCode variables, and a `c` alias without `--auto` |
+| Terminal | foot, Ghostty, Kitty, or Alacritty config, fonts, and colours | Nothing |
+| Themes | Every colour scheme, through `omarchy theme set` | Nothing. Claude Code uses the `custom:omarchy` theme, OpenCode the `system` theme, the status line and herdr use terminal palette slots |
+| Neovim | The LazyVim starter, `lua/plugins/theme.lua` (the active theme), theme hot reload, transparency, `config/remote_clipboard.lua` | Language extras in `lazyvim.json`, `codecompanion.nvim`, `d2`, `denols`, the Go test adapter, `options.lua` |
+| herdr | Keys, theme, and layout in `/usr/share/omarchy/config/herdr/config.toml` | `onboarding`, `ui.agent_panel_sort`, and `ui.show_agent_labels_on_pane_borders`, merged in at apply time |
+| Agent skills | `omarchy`, `omarchy-app`, and `diagnose-crash`, linked into `~/.claude/skills` and `~/.agents/skills` | The shared skills in `home/dot_agents/skills/`. `.chezmoiignore` keeps Omarchy's links out of the repo |
+| Git | `~/.config/git/config`: aliases, rebase on pull, histogram diffs | `~/.gitconfig`: identity, the work include, and GitLab over SSH. `~/.gitconfig` wins where both set a key |
+
+The herdr template reads Omarchy's file at apply time, so an Omarchy change to it reaches `~/.config/herdr/config.toml` on the next `chezmoi apply`.
+The merge rewrites the TOML and drops Omarchy's comments. Read `/usr/share/omarchy/config/herdr/config.toml` for them.
+
+`options.lua` replaces Omarchy's. It keeps Omarchy's clipboard bridge and drops Omarchy's `relativenumber = false` and `autoformat = false`, so both stay at LazyVim's default, on.
+
+## Packages: pacman, AUR, and mise
+
+- pacman owns system packages and every CLI that tracks one version. The official repos come first. A tool that is only in the AUR goes in the `aur` list.
+- mise owns language runtimes and every CLI whose version a project or CI has to match. A tool moves to mise when a repo needs to pin it.
+- A tool with no aarch64 Arch package comes from mise, so it installs from a prebuilt binary: `shellcheck`, `golang-migrate`, `http-server`, and `sentry-wizard`.
+- Nothing is installed by both, and nothing in `packages.toml` repeats what Omarchy installs. Its header lists those.
+- Omarchy declares the agent CLIs in `/etc/mise/conf.d/omarchy-tools.toml` at `latest`, updating every four hours. This repo pins `claude`, `codex`, and `opencode` in `~/.config/mise/config.toml`. The user config wins, so the pin replaces Omarchy's entry and its auto update. Omarchy's account switcher still wraps `claude` and `codex`.
+- A pin only holds with the tool's own updater off. Claude Code has `DISABLE_AUTOUPDATER` in `settings.json`. OpenCode has `OPENCODE_DISABLE_AUTOUPDATE` in `.bashrc`. Codex has `check_for_update_on_startup = false`.
+- Omarchy's `mup` alias upgrades every mise tool that is not pinned. It never moves a pin.
+- Neovim and herdr come from Omarchy's packages. Never run `herdr update`. Let `omarchy update` move it.
 - A project pins its own versions in its `.mise.toml`. `.nvmrc` files are honoured.
 
-The `Brewfile` is written by hand. Its header holds the rules for editing it and for trusting third-party taps.
+`watchman` and `tinkey` from the old macOS setup are left out: neither has an aarch64 Arch package or a mise backend.
 
-### Removing a package
+## Neovim
 
-Delete the line, then reconcile the machine in this order:
+`nvim` is LazyVim. Omarchy sets the colorscheme and reloads it when `omarchy theme set` runs.
 
-```sh
-# 1. formulae from third-party taps first, while their taps are still trusted
-brew uninstall <formula>...
-
-# 2. then everything else the Brewfile no longer lists, always with the type flags
-brew bundle cleanup --formula --cask --tap --force --file="$(chezmoi git -- rev-parse --show-toplevel)/Brewfile"
-
-# 3. dependencies left without a parent
-brew autoremove
-```
-
-Two traps:
-
-- **Always pass `--formula --cask --tap`.** With no type flag, `brew bundle cleanup` also cleans every other type it supports: VS Code extensions, npm, cargo, go, uv, krew, and Mac App Store apps. This Brewfile lists none of those, so a bare `brew bundle cleanup --force` removes all of them from the machine.
-- **Uninstall tap formulae before untapping.** Cleanup resets tap trust to what the Brewfile declares. It cannot uninstall a formula it may no longer load, so it untaps and leaves the keg behind in `/opt/homebrew/bin`. To recover a stranded keg, run `brew trust <tap>`, uninstall, then untap.
-
-## iOS Neovim profile
-
-`nvim-ios` is a `.zshrc` alias for `NVIM_APPNAME=nvim-ios nvim`, a LazyVim profile for Swift. Plain `nvim` loads no Swift plugin.
-
-- Its LazyVim extras are nvim-cmp, yanky, `dap.core`, and the git, json, markdown, toml, and yaml language extras.
-- `xcodebuild.nvim` drives builds, the simulator, tests, code coverage, and the debugger. `<leader>i` is its key group, `<leader>I` opens its action picker, and its debug keys sit under `<leader>d`.
-- `sourcekit-lsp` comes from Xcode, not Mason. mise pins `xcbeautify`, `swiftformat`, `swiftlint`, and `cocoapods`. The Brewfile adds `xcode-build-server` and `xcp`.
-- Run `:XcodebuildSetup` once per project to pick the scheme, device, and test plan. It writes `<project>/.nvim/xcodebuild/settings.json` and `buildServer.json`. Both hold machine-local paths, so ignore them in that project's `.gitignore`. `:checkhealth xcodebuild` reports missing tools.
-- Debugging uses the `lldb-dap` that ships with Xcode.
-- Only the simulator works out of the box. A physical device also needs `pipx install pymobiledevice3`, and on iOS 17 and later a passwordless-sudo helper. This repo does not install either.
-
-Both Neovim profiles manage `lazyvim.json`. LazyVim rewrites it when you toggle an extra, so `chezmoi diff` shows that change until you run `chezmoi re-add`.
+- Its LazyVim extras are nvim-cmp, yanky, prettier, the test core, dot, mini-hipatterns, and the astro, cmake, docker, dotnet, elixir, git, go, helm, java, json, kotlin, markdown, python, sql, svelte, tailwind, toml, and yaml language extras.
+- `codecompanion.nvim` chats with Claude Code through `claude-agent-acp`, pinned in mise next to `claude`. `<leader>aa` toggles the chat.
+- `lazyvim.json` and `lazy-lock.json` are managed. LazyVim rewrites them when you toggle an extra or update a plugin, and the Omarchy theme plugins join the lock on first start. `chezmoi diff` shows that change until you run `chezmoi re-add`.
 
 ## Agents
 
 One policy file, `home/dot_config/ai/AGENTS.md.tmpl`, reaches Claude Code, Codex, and OpenCode.
 To change a rule, edit that file, then run `chezmoi apply`.
 Roles, models, permissions, MCP servers, and every other change are in [docs/agent-configuration.md](docs/agent-configuration.md).
+
+Omarchy's `omarchy-agent` accounts point a second Claude or Codex account at another config home through `CLAUDE_CONFIG_DIR` or `CODEX_HOME`. This repo renders `~/.claude` and `~/.codex` only, so a second account runs without this config.
 
 ## Deliberately not managed
 
@@ -126,22 +127,26 @@ chezmoi manages only what is under `home/`. These paths stay on the machine and 
 | `~/.gitconfig.work` | Work git identity for repos under the work directory | yes |
 | `~/.agents/skills/backend-architecture` | A work-specific skill. Copy it by hand from a private source | yes |
 | `~/.claude.json` | Claude Code account, project history, and user-scope MCP servers | yes |
-| Codex state in `~/.codex`: auth, sessions, history, herdr's `hooks.json` and `hooks/`, `rules/default.rules` | Machine-local, often holds credentials | yes, everything except the managed files |
-| OpenCode state: `~/.local/share/opencode`, `~/.local/state/opencode`, `~/.cache/opencode` | Machine-local, holds credentials | yes |
+| `~/.claude/themes` | Written by `omarchy theme set` | yes |
+| Omarchy's skill links in `~/.claude/skills` and `~/.agents/skills` | Owned by the omarchy package | yes |
+| Codex state in `~/.codex`: auth, sessions, history, herdr's `hooks.json` and `hooks/`, `rules/default.rules`, Omarchy's `skills/` | Machine-local, often holds credentials | yes, everything except the managed files |
+| OpenCode state: `~/.local/share/opencode`, `~/.local/state/opencode`, `~/.cache/opencode`, Omarchy's `cli.json` | Machine-local, holds credentials | yes |
 | Claude Code state in `~/.claude`: sessions, history, caches, herdr's `hooks/herdr-agent-state.sh` | Machine-local | no |
+| Everything else Omarchy writes to `~/.config`: `hypr`, `omarchy`, terminals, `starship.toml`, `git/config` | Omarchy's | no |
 
 herdr writes its own hook files to match the installed herdr version. Claude Code's `SessionStart` hook entry is managed in `settings.json`.
 
 ## Secrets
 
-No credential is committed. `~/.zshrc.local` exports them. It is unmanaged, mode 600, and `.zshrc` sources it last. Every consumer names the variable and never stores its value:
+No credential is committed. `~/.bashrc.local` exports them. It is unmanaged, mode 600, and `.bashrc` sources it last. Every consumer names the variable and never stores its value:
 
 | Variable | Read by |
 |---|---|
 | `EXPO_TOKEN`, `CONTEXT7_TOKEN` | MCP bearer tokens. Claude Code stores `${EXPO_TOKEN}` literally in `~/.claude.json`. Codex names the variable in `bearer_token_env_var`. OpenCode uses `{env:EXPO_TOKEN}` in a header |
 | `OPENAI_API_KEY` | The `image-generation` skill script, at run time |
-| `TYPESAFE_API_KEY` | Nothing in this repo. It is listed in `home/dot_zshrc.local.example` only |
+| `TYPESAFE_API_KEY` | Nothing in this repo. It is listed in `home/dot_bashrc.local.example` only |
 
+`.bashrc` sources the file only in an interactive shell, so an agent started from Omarchy's launcher in a terminal sees the tokens.
 Notion uses OAuth and needs no variable. Check a file for literal secrets before you `chezmoi add` it.
 
 ## Identity and absolute paths
@@ -154,7 +159,8 @@ A file that needs a home path uses `{{ .chezmoi.homeDir }}` in a `.tmpl` source.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push to `main` and every pull request, on a macOS runner. Each step's `name` says what it checks.
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request, on an Ubuntu runner with mise. Each step's `name` says what it checks.
+The runner has no Omarchy, so the herdr template renders only this repo's settings there.
 gitleaks only detects a secret after the push. Turn on GitHub push protection to block one before it lands.
 
 From the repo root, with the mise pins on `PATH`:
@@ -168,7 +174,7 @@ gitleaks git . --redact --no-banner
 python3 .github/scripts/check-codex.py
 python3 .github/scripts/check-opencode.py
 python3 -m unittest discover -s tests -v
-brew bundle list --file=Brewfile > /dev/null
+shellcheck --shell=bash --exclude=SC1091 home/dot_bashrc home/dot_bashrc.local.example
 ```
 
 The other checks read a rendered home directory. This renders one into a temp directory the way CI does:

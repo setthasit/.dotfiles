@@ -17,19 +17,28 @@ env:
 
 jobs:
   verify:
-    # .chezmoiignore drops ghostty off darwin
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - run: brew install chezmoi shellcheck gitleaks jq mise
-
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
+
+      - uses: jdx/mise-action@82a612c5ab8bcda7cc5db6b7e81a8e7584c3dc6e # v5.2.3
+        with:
+          install: false
+          cache: false
+
+      # The machine gets chezmoi and gitleaks from pacman, which tracks one version.
+      - name: Install the repo check tools
+        run: |
+          shellcheck_pin=$(python3 -c 'import sys; sys.path.insert(0, ".github/scripts"); import ci_common; print(ci_common.mise_pin("shellcheck"))')
+          mise use --global chezmoi@latest gitleaks@latest "shellcheck@$shellcheck_pin"
+          echo "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims" >> "$GITHUB_PATH"
 
       - name: Install the pinned agent CLIs
         run: python3 .github/scripts/install-pinned-clis.py codex opencode claude >> "$GITHUB_PATH"
@@ -95,6 +104,5 @@ jobs:
               > "$SANDBOX_HOME/scripts/$(basename "$template" .tmpl)"
           done
           git ls-files -z '*.sh' | xargs -0 shellcheck "$SANDBOX_HOME"/scripts/*.sh
-
-      - name: Parse Brewfile
-        run: brew bundle list --file=Brewfile > /dev/null
+          # Omarchy's sourced files exist only on an Omarchy machine.
+          shellcheck --shell=bash --exclude=SC1091 home/dot_bashrc home/dot_bashrc.local.example

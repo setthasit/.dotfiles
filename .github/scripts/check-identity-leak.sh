@@ -9,12 +9,13 @@ fail() {
 	status=1
 }
 
-if git grep -InE '/Users/[A-Za-z0-9._-]+' >&2; then
+# Tests use the neutral home "me", which the filter lets through.
+if git grep -InE '(^|[^.A-Za-z0-9_-])/(Users|home)/[A-Za-z0-9._-]+' | grep -vE '/home/me/' >&2; then
 	fail 'absolute home path committed; use {{ .chezmoi.homeDir }} in a .tmpl file'
 fi
 
 if git grep -InE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' \
-	-- . ':!*.example' ':!README.md' ':!home/dot_p10k.zsh' |
+	-- . ':!*.example' ':!README.md' |
 	grep -vE 'git@|@example\.|\.example\b|users\.noreply\.github\.com' >&2; then
 	fail 'email literal committed; identity is prompted by .chezmoi.toml.tmpl'
 fi
