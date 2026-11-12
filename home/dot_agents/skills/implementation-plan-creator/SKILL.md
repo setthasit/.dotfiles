@@ -14,6 +14,7 @@ Turn an approved `requirements.md` into a plan the `implement-plan-execution` sk
 ## Boundary
 
 - Planning documents only. Nothing is written outside `.plans/{feature-name}/`: no code, no config, no test, no repo doc. This holds even when the request says "plan and build", "plan and implement", or "then do it"
+- A small or medium feature the user wants taken from request to committed code in one run → the `implement-plan-express` skill, not this one
 - **The plan files are the deliverable.** The work is complete when the last file is written and presented. Unchecked `- [ ]` boxes are the product, not work left for this session
 - Never delegate around it either. No `task`, `sonic`, writer, or any subagent that touches code. Delegation carries no authority the planner lacks
 - An explicit yes approves the design. It is not a start signal. Approved → say so and stop. Execution is a separate user request, run under the `implement-plan-execution` skill, best in a fresh session
