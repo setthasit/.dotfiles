@@ -31,12 +31,14 @@
 
 .config/opencode/*
 !.config/opencode/opencode.json
-!.config/opencode/tui.json
+!.config/opencode/cli.json
 !.config/opencode/AGENTS.md
 !.config/opencode/agents
 !.config/opencode/agents/*.md
 !.config/opencode/plugins
-!.config/opencode/plugins/*.js
+.config/opencode/plugins/*
+!.config/opencode/plugins/subagent-guard
+!.config/opencode/plugins/subagent-guard/**
 .local/share/opencode
 .local/state/opencode
 .cache/opencode

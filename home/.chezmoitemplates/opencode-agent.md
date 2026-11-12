@@ -1,57 +1,40 @@
+{{- /* An OpenCode 2 subagent file. Its rules append after the global rules in opencode.json, and the last match wins. */ -}}
 {{- $role := index .root.roles .name -}}
 {{- $definition := includeTemplate "agent-definition" (dict "name" .name "root" .root) | fromJson -}}
-{{- $rules := dict -}}
-{{- range $permission, $pairs := includeTemplate "opencode-permission-rules" .root | fromJson -}}
-{{-   $fields := list -}}
-{{-   range $pairs -}}
-{{-     $fields = append $fields (printf "%s:%s" (index . 0 | toJson) (index . 1 | toJson)) -}}
-{{-   end -}}
-{{-   $_ := set $rules $permission (printf "{%s}" (join "," $fields)) -}}
-{{- end -}}
-{{- $fields := list -}}
+{{- $rules := includeTemplate "opencode-permission-rules" .root | fromJson -}}
+{{- $permissions := list -}}
 {{- if eq $role.permissions "project-read" -}}
-{{-   $fields = list
-        `"*":"deny"`
-        (printf `"read":%s` $rules.read)
-        `"glob":"allow"`
-        `"grep":"allow"`
-        `"list":"allow"`
-        `"lsp":"allow"`
-        `"skill":"allow"`
-        (printf `"bash":%s` $rules.bash)
-        (printf `"external_directory":%s` $rules.external_directory)
-        `"doom_loop":"deny"`
--}}
+{{-   $permissions = append $permissions (dict "action" "*" "resource" "*" "effect" "deny") -}}
+{{-   $permissions = concat $permissions $rules.read -}}
+{{-   range list "glob" "grep" "skill" -}}
+{{-     $permissions = append $permissions (dict "action" . "resource" "*" "effect" "allow") -}}
+{{-   end -}}
+{{-   $permissions = concat $permissions $rules.shell $rules.external_directory -}}
 {{-   if not $role.reviewer -}}
-{{-     $fields = concat $fields (list `"webfetch":"allow"` `"websearch":"allow"`) -}}
+{{-     range list "webfetch" "websearch" -}}
+{{-       $permissions = append $permissions (dict "action" . "resource" "*" "effect" "allow") -}}
+{{-     end -}}
 {{-   end -}}
 {{-   if $role.browser -}}
 {{-     range .root.mcpServers -}}
-{{-       $server := printf "%s_*" .name | toJson -}}
-{{-       $fields = append $fields (printf `%s:"allow"` $server) -}}
+{{-       $permissions = append $permissions (dict "action" (printf "%s_*" .name) "resource" "*" "effect" "allow") -}}
 {{-     end -}}
 {{-   end -}}
 {{- else -}}
-{{-   $task := `"deny"` -}}
-{{-   if $role.delegates -}}
-{{-     $targets := list `"*":"deny"` -}}
-{{-     range $role.delegates -}}
-{{-       $targets = append $targets (printf `%s:"allow"` (toJson .)) -}}
-{{-     end -}}
-{{-     $task = printf "{%s}" (join "," $targets) -}}
+{{-   $permissions = append $permissions (dict "action" "subagent" "resource" "*" "effect" "deny") -}}
+{{-   range $role.delegates -}}
+{{-     $permissions = append $permissions (dict "action" "subagent" "resource" . "effect" "allow") -}}
 {{-   end -}}
-{{-   $todowrite := ternary `"allow"` `"deny"` $role.todowrite -}}
-{{-   $fields = list (printf `"task":%s` $task) (printf `"todowrite":%s` $todowrite) -}}
+{{-   $permissions = append $permissions (dict "action" "todowrite" "resource" "*" "effect" (ternary "allow" "deny" $role.todowrite)) -}}
 {{- end -}}
 {{- if $role.browser -}}
-{{-   $fields = append $fields `"playwright_*":"allow"` -}}
+{{-   $permissions = append $permissions (dict "action" "playwright_*" "resource" "*" "effect" "allow") -}}
 {{- end -}}
 ---
 description: {{ $definition.description | toJson }}
 mode: subagent
-model: {{ printf "openai/%s" $role.model | toJson }}
-variant: {{ $role.effort | toJson }}
-permission: {{ printf "{%s}" (join "," $fields) }}
+model: {{ printf "openai/%s#%s" $role.model $role.effort | toJson }}
+permissions: {{ $permissions | toJson }}
 ---
 
 {{ $definition.instructions }}

@@ -5,31 +5,32 @@ Apply the shared rules above using the tools exposed in this session.
 
 | Written | OpenCode |
 |---|---|
-| load the `<name>` skill, `Skill` | `skill` with `name`. Resolve references inside `~/.agents/skills/<name>/` |
-| `Read`, `Edit`, `Write`, `Bash`, `LSP` | `read`, `edit`, `apply_patch`, `bash`, `lsp`, or the equivalent tool listed here |
-| spawn, dispatch, `Agent` | `task` with `subagent_type` set to the role name |
-| message or resume an agent, `SendMessage` | Call `task` with the returned `task_id` and the same `subagent_type` |
-| list agents, `ListAgents` | The roles advertised by `task`. There is no separate roster or slot-count tool |
+| load the `<name>` skill, `Skill` | `skill` with `id`. Resolve references inside `~/.agents/skills/<name>/` |
+| `Read`, `Edit`, `Write`, `Bash` | `read`, `patch`, `shell`, or the equivalent tool listed here |
+| `LSP` | None. OpenCode 2 runs no language server. Use the project's lint, typecheck, or compiler commands |
+| spawn, dispatch, `Agent` | `subagent` with `agent` set to the role name. Never set `model` |
+| message or resume an agent, `SendMessage` | Call `subagent` with the returned `sessionID` and the same `agent` |
+| list agents, `ListAgents` | The roles advertised by `subagent`. There is no separate roster or slot-count tool |
 | a structured question, `AskUserQuestion` | `question` with `questions`. Use at most four questions per call |
-| parallel dispatch | Independent `task` calls in one response. Wait for every report before advancing the batch. Use background mode only when it is exposed |
+| parallel dispatch | Independent `subagent` calls in one response. Wait for every report before advancing the batch |
 | background process, `run_in_background`, `TaskStop` | The shell's exposed process/session controls. If absent, use a bounded command. Never assume a process-control tool exists |
 | the browser tool | `playwright_*`, enabled only for `tester`, `uxui-designer`, and `uxui-design-review` |
 | the Expo MCP tools | `Expo_*` |
-| permission rules and settings | `permission` in `~/.config/opencode/opencode.json` and agent frontmatter |
-| an agent definition, model and effort | `~/.config/opencode/agents/*.md`. `variant` selects effort |
-| the project's MCP config | `mcp` in `opencode.json` or `.opencode/opencode.json` |
+| permission rules and settings | The ordered `permissions` list in `~/.config/opencode/opencode.json` and in agent frontmatter. The last matching rule wins |
+| an agent definition, model and effort | `~/.config/opencode/agents/*.md`. The `#variant` suffix of `model` selects effort |
+| the project's MCP config | `mcp.servers` in `opencode.json` or `.opencode/opencode.json` |
 | `/tmp/agent/`, scratchpad | `/tmp/agent/`. An explicit session temp directory takes precedence |
-| live agent config | `~/.config/opencode/opencode.json`, `~/.config/opencode/agents/`, and `~/.config/opencode/AGENTS.md` |
+| live agent config | `~/.config/opencode/opencode.json`, `~/.config/opencode/agents/`, `~/.config/opencode/plugins/`, and `~/.config/opencode/AGENTS.md` |
 
 ## Delegation
 
 - Agent bodies come from Claude's agent files through the Codex templates. Interpret their tool names using this map.
 - `general` and `explore` are disabled. Primary agents are not delegation targets.
-- Only planner and coordinator can delegate. Planner spawns scouts. Coordinator spawns the execution skill's eleven leaf roles. Neither can spawn a planner or coordinator. `subagent_depth: 2` permits lead → planner/coordinator → leaf.
+- Only planner and coordinator can delegate. Planner spawns scouts. Coordinator spawns the execution skill's eleven leaf roles. Neither can spawn a planner or coordinator. `experimental.subagent_depth: 2` permits lead → planner/coordinator → leaf.
 - Planner loads `implementation-plan-creator`. Coordinator loads `implement-plan-execution`. Claude's `skills:` preload does not carry into OpenCode role files.
-- The managed task-authorization plugin rechecks caller and session permissions before each task. Task prompts use plain file paths or backtick-quoted literal mentions. Unquoted `@` references are rejected because the pinned CLI expands them before native authorization. Resumes must belong to the same parent and role.
-- A foreground `task` call returns the report when the subagent's turn ends. Never resume the same session concurrently.
-- Background tasks require `OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS=true` at startup. If `background` is absent from the tool schema, use foreground calls. Collect every report before verification, acceptance, or close-out.
+- The managed subagent-guard plugin rejects a resume unless the session is the caller's child and already runs the named agent, and rejects any `model` argument. Each role runs on its configured model.
+- A foreground `subagent` call returns the report when the subagent's turn ends. Never resume the same session concurrently.
+- `background: true` returns at once and notifies the caller when the subagent finishes. Collect every report before verification, acceptance, or close-out.
 - `plan` and `advisor` are read-only session presets. They can delegate only to `scout`, `reviewer`, and `security-reviewer`.
 - Scout, reviewers, verifier, tester, and uxui-design-review cannot use file-edit tools. OpenCode has no filesystem sandbox. Their shell commands must honor the same read-only bounds.
 - The three reviewers and verifier deny web and MCP tools. Their verification commands must remain local.
@@ -37,8 +38,8 @@ Apply the shared rules above using the tools exposed in this session.
 ## Permissions and machine state
 
 - Routine tools, shell commands, and managed MCP tools are allowed by default. OpenCode has no automatic safety reviewer.
-- Never enable `--auto` to override the configured rules. Repeated identical tool calls are denied by `doom_loop`.
-- File-read denies do not constrain shell commands, content searches, language servers, or MCP tools. Inspect their targets and never use another tool to read a denied file.
+- `--auto` approves only what no rule denies. Configured denies and the plugin's checks still apply.
+- File-read denies do not constrain shell commands, content searches, or MCP tools. Inspect their targets and never use another tool to read a denied file.
 - Project config and agent rules can override global permissions.
 - Check each MCP tool's target and effect before a write. An allowed tool can still perform a destructive action.
 - Authentication, sessions, caches, generated dependency files, and interactive preferences stay unmanaged. Never commit this machine state.

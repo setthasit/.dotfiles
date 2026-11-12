@@ -1,0 +1,10 @@
+#!/bin/sh
+# OpenCode 2's terminal client owns cli.json: its settings dialog writes there, and
+# Omarchy sets the theme there. Merge in only the attention settings and keep the rest.
+set -eu
+
+current=$(cat)
+# The single quotes keep JSON's literal "$schema" key.
+# shellcheck disable=SC2016
+[ -n "$current" ] || current='{"$schema": "https://opencode.ai/v2/cli.json"}'
+printf '%s\n' "$current" | jq '.attention = ((.attention // {}) + {notifications: true, sound: false})'

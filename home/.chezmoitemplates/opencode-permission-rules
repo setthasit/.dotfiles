@@ -1,11 +1,16 @@
+{{- /* OpenCode 2 rules, grouped by action. The last matching rule wins, so each group opens with its broad rule. */ -}}
 {{- $secrets := includeTemplate "opencode-secret-paths" . | fromJson -}}
-{{- $bash := list (list "*" "allow") -}}
+{{- $read := list -}}
+{{- range $secrets.read -}}
+{{-   $read = append $read (dict "action" "read" "resource" (index . 0) "effect" (index . 1)) -}}
+{{- end -}}
+{{- $shell := list (dict "action" "shell" "resource" "*" "effect" "allow") -}}
 {{- range includeTemplate "bash-deny-globs" . | fromJson -}}
-{{-   $bash = append $bash (list . "deny") -}}
+{{-   $shell = append $shell (dict "action" "shell" "resource" . "effect" "deny") -}}
 {{- end -}}
-{{- $bash = append $bash (list "*.env*" "deny") -}}
-{{- $externalDirectory := list (list "*" "allow") -}}
+{{- $shell = append $shell (dict "action" "shell" "resource" "*.env*" "effect" "deny") -}}
+{{- $externalDirectory := list (dict "action" "external_directory" "resource" "*" "effect" "allow") -}}
 {{- range concat $secrets.names $secrets.home -}}
-{{-   $externalDirectory = append $externalDirectory (list . "deny") -}}
+{{-   $externalDirectory = append $externalDirectory (dict "action" "external_directory" "resource" . "effect" "deny") -}}
 {{- end -}}
-{{- dict "read" $secrets.read "bash" $bash "external_directory" $externalDirectory | toJson -}}
+{{- dict "read" $read "shell" $shell "external_directory" $externalDirectory | toJson -}}

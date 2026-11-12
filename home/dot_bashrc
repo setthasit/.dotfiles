@@ -16,14 +16,6 @@ export PATH
 # (don't mess with these directly, just overwrite them here!)
 source "$OMARCHY_PATH/default/bash/rc"
 
-# Omarchy's `c` adds --auto. In the pinned OpenCode an "always" approval can
-# override a later deny, so this setup never starts it with --auto.
-alias c='opencode'
-
-export OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS=true
-export OPENCODE_ENABLE_EXA=1
-export OPENCODE_DISABLE_AUTOUPDATE=true
-
 # Android Studio's default SDK location. adb itself comes from the android-tools package.
 [[ -d "$HOME/Android/Sdk" ]] && export ANDROID_HOME="$HOME/Android/Sdk"
 
