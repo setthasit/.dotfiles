@@ -40,7 +40,12 @@
 .local/share/opencode
 .local/state/opencode
 .cache/opencode
-
-{{- if ne .chezmoi.os "darwin" }}
-.config/ghostty
-{{- end }}
+# Written by Omarchy's theme sync, `omarchy theme set`
+.claude/themes
+# Skills Omarchy and its apps link into each agent host
+.agents/skills/omarchy*
+.agents/skills/diagnose-crash
+.agents/skills/superwhisper
+.claude/skills/omarchy*
+.claude/skills/diagnose-crash
+.claude/skills/superwhisper

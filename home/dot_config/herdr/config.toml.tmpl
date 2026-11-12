@@ -1,0 +1,16 @@
+{{- /*
+Omarchy ships herdr's keys, theme, and layout in its package. This file layers
+the settings below on top, so an Omarchy update reaches it on the next apply.
+The merge rewrites the TOML, which drops Omarchy's comments.
+*/ -}}
+{{- $omarchy := "/usr/share/omarchy/config/herdr/config.toml" -}}
+{{- $config := dict -}}
+{{- if stat $omarchy -}}
+{{-   $config = include $omarchy | fromToml -}}
+{{- end -}}
+{{- $config = setValueAtPath "onboarding" false $config -}}
+{{- $config = setValueAtPath "ui.agent_panel_sort" "spaces" $config -}}
+{{- $config = setValueAtPath "ui.show_agent_labels_on_pane_borders" true $config -}}
+# Rendered by chezmoi: Omarchy's {{ $omarchy }} plus this repo's settings.
+# Edit home/dot_config/herdr/config.toml.tmpl in the dotfiles repo, not this file.
+{{ $config | toToml }}
