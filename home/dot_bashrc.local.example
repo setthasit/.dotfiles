@@ -1,4 +1,4 @@
-# Copy to ~/.zshrc.local, fill in real values, then: chmod 600 ~/.zshrc.local
+# Copy to ~/.bashrc.local, fill in real values, then: chmod 600 ~/.bashrc.local
 # This file is never managed by chezmoi and never committed. Secrets live only here.
 #
 # Consumed by MCP server definitions that reference the variables by name:
@@ -13,4 +13,4 @@ export TYPESAFE_API_KEY=""    # https://console.typesafe.ai/keys
 
 # Machine-local extras belong here too, e.g.:
 # export JAVA_OPTS="-Xmx4g"
-# path=("$HOME/some-machine-specific/bin" $path)
+# PATH="$HOME/some-machine-specific/bin:$PATH"

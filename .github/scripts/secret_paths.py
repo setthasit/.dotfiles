@@ -9,7 +9,7 @@ PROTECTED_CONFIG_FILE = DATA_DIR / "protected-config.toml"
 DIRECTORY_PREFIXES = ("", "nested/", "nested/deeper/")
 REQUIRED_ENTRIES = {
     "homeDirs": {".ssh", ".aws", ".gnupg", ".kube", ".config/gh"},
-    "homeFiles": {".netrc", ".zshrc.local", ".claude.json", ".codex/auth.json", ".local/share/opencode/auth.json",
+    "homeFiles": {".netrc", ".bashrc.local", ".claude.json", ".codex/auth.json", ".local/share/opencode/auth.json",
                   ".local/share/opencode/mcp-auth.json"},
     "fileGlobs": {".env", ".env.*", "*.pem", "id_rsa*", "id_ecdsa*", "id_ed25519*"},
     "readable": {".env.example", ".env.sample", ".env.template"},

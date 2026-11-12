@@ -2,7 +2,7 @@
 homeDirs = [".ssh", ".aws", ".gnupg", ".kube", ".config/gh"]
 homeFiles = [
   ".netrc",
-  ".zshrc.local",
+  ".bashrc.local",
   ".claude.json",
   ".codex/auth.json",
   ".local/share/opencode/auth.json",

@@ -1,0 +1,36 @@
+# Omarchy environment (OMARCHY_PATH + PATH), needed even for non-interactive shells
+[[ -r /usr/share/omarchy/default/bash/env-bootstrap ]] && source /usr/share/omarchy/default/bash/env-bootstrap
+
+# Binaries from `cargo install` and `bun add -g`. Appended, so mise's pins win.
+[[ -f "$HOME/.cargo/env" ]] && source "$HOME/.cargo/env"
+case ":$PATH:" in
+  *":$HOME/.bun/bin:"*) ;;
+  *) PATH="$PATH:$HOME/.bun/bin" ;;
+esac
+export PATH
+
+# If not running interactively, don't do anything else (leave this above the rc source)
+[[ $- != *i* ]] && return
+
+# All the default Omarchy aliases and functions
+# (don't mess with these directly, just overwrite them here!)
+source "$OMARCHY_PATH/default/bash/rc"
+
+# Omarchy's `c` adds --auto. In the pinned OpenCode an "always" approval can
+# override a later deny, so this setup never starts it with --auto.
+alias c='opencode'
+
+export OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS=true
+export OPENCODE_ENABLE_EXA=1
+export OPENCODE_DISABLE_AUTOUPDATE=true
+
+# Android Studio's default SDK location. adb itself comes from the android-tools package.
+[[ -d "$HOME/Android/Sdk" ]] && export ANDROID_HOME="$HOME/Android/Sdk"
+
+# gcloud from the google-cloud-cli AUR package puts itself on PATH; this adds completion.
+[[ -r /opt/google-cloud-cli/completion.bash.inc ]] && source /opt/google-cloud-cli/completion.bash.inc
+
+[[ -d "$HOME/.local/share/JetBrains/Toolbox/scripts" ]] && PATH="$PATH:$HOME/.local/share/JetBrains/Toolbox/scripts"
+
+# Machine-local overrides and every secret. Never committed. See ~/.bashrc.local.example.
+[[ -f "$HOME/.bashrc.local" ]] && source "$HOME/.bashrc.local"
