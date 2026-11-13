@@ -51,7 +51,7 @@ Deviation: reused `RetryPolicy` instead of a new helper
 
 1. `git status --short` prints nothing, and `git check-ignore -q .plans/<feature>` exits 0. Either fails → ask. Per-task commits stage by path, and a stray user edit would ride along
 2. Ground in the code. When you can name the files, read them. Otherwise send one `scout` for a brief of at most 25 lines: files and symbols, current behaviour, test style, gotchas. Never ask the user a fact the repo answers
-3. Record the test, lint, and build commands, and a related-test command if the project defines one, from `.agents/readiness.md`, manifests, or CI config. Never invent one. Record the readiness file's `Ports and data:` and `Machine alone:` lines as run rules. A missing command is named in step 7
+3. Record the test, lint, and build commands, and a related-test command if the project defines one, from `.agents/readiness.md`, manifests, or CI config. Never invent one. The readiness file's `Parallel tests:` command, when established, is the test command. Record its `Slow tests:` and `Order check:` flags and its `Suite baseline:`. Record its `Ports and data:` and `Machine alone:` lines as run rules. A missing command is named in step 7
 4. Work a user or operator touches → run the **Set the bar** steps of the `product-craft` skill. Work on the security surface → one Security scope question
 5. Ask in structured question calls, frontier questions only. Shape and order: `~/.agents/skills/implementation-plan-requirement/references/question-quality.md`. Ask what changes scope, observable behaviour, data or contract shape, compatibility, security, money, or anything a user perceives. For internals, assume the boring option and record it under `## Assumptions`. Step 4's questions share these calls. More than 8 open decisions, or an answer that opens new ones after the second call → the feature is too big, by the Gate
 6. Write `requirements.md` from `~/.agents/skills/implementation-plan-requirement/references/requirements-template.md`. Keep Goal, Non-goals, Requirements, Acceptance, Assumptions, Not yet specified, and an empty Change log. Add Quality bar and Security scope when step 4 fired, and Decisions when a real choice was made. Drop Glossary. Run the **Pre-approval lint** in that `question-quality.md`. Fix each flagged line, or make it a question
@@ -128,7 +128,7 @@ No fix-round finding → **Done**.
 ## Done
 
 1. `git status --short` prints nothing. Append `## Done - <HEAD hash>`
-2. Report: **Not verified** first, then what the feature does now, scenarios with the tests that prove them, `git log --oneline <Base>..HEAD`, the last VERIFY counts, each judge's verdict, deviations, open nits, pre-existing findings, and release items
+2. Report: **Not verified** first, then what the feature does now, scenarios with the tests that prove them, `git log --oneline <Base>..HEAD`, the last VERIFY counts and wall-clock against the suite baseline, each judge's verdict, deviations, open nits, pre-existing findings, and release items
 3. Draft a PR body by Step 4 of the SHIP REVIEW prompt in `~/.agents/skills/implement-plan-execution/references/ship.md`, from the REVIEW report and the ledger, into the session scratch directory. Show it and ask whether to push the branch and open the PR. On a yes, `git push -u origin <branch>`, then `gh pr create --body-file <draft>`, and delete the draft
 
 ## Stop conditions

@@ -103,7 +103,7 @@ Security findings become tasks like any ship finding, grouped into one task per 
 Read [resolved shared rubric path]. Mandatory Acceptance criteria: [verbatim, every criterion mapped to this phase]. Accepted task findings and prior evidence: [ledger entries: every `Accepted as-is:` line, or under queue close every cleanup's `Declined:` and `Left open:` lines]. Preserve accepted findings unless new evidence changes their impact. Review integration, not another search for polish.
 
 ### Step 1 - full verification
-Run [test cmd], [lint cmd], [build cmd]: the whole suite, not the last task's subset. Red → report failing names and stop.
+Run [test cmd with the part brief's slow-tests flag], [lint cmd], [build cmd]: the whole suite, not the last task's subset. Red → report failing names and stop. Record the case count and the wall-clock, from the runner's summary line or `time`.
 
 ### Step 2 - scenario trace
 Scenarios to trace (verbatim from requirements.md):
@@ -114,19 +114,20 @@ For each: name the test (file and test name) or the observed behaviour that prov
 ### Step 3 - hygiene and burden
 - `git diff [base]...HEAD` contains no plan file and no reference to one (plan filename, task ID, phase number, requirement ID)
 - Any single non-test file whose diff exceeds ~600 lines → list it (review-burden signal, not a failure)
+- Test cost against the suite baseline [the part brief's `Suite baseline:`, or the phase's first full-suite `Verification` entry in the ledger, or none]: the case count and wall-clock change, and each test file this branch adds or changes with a test among the ten slowest. Wall-clock up more than 10%, or a new test among the ten slowest → list it (burden signal, not a failure)
 
 ### Step 4 - PR description draft
 Restate the work in repo terms: no plan filename, task ID, phase number, or requirement ID. Sections:
 - What changed
 - Why
 - Review order: logic files only, most subtle first, each with a `file:line` and one sentence on what to look for. Then one line naming test and fixture paths as skim-only
-- Verification: commands run and results, real-binary or live-API checks, screenshots for UI
+- Verification: commands run and results, the suite's case count and wall-clock against the baseline, real-binary or live-API checks, screenshots for UI
 - Not verified
 - Accepted as-is: findings deliberately kept, each with its reason
 
 ### Output - MAX 40 LINES plus one line per finding
 VERDICT: READY | NOT READY
-Suite: [pass/fail, failing names]
+Suite: [pass/fail, failing names, case count and wall-clock against the baseline]
 Unserved scenarios: [list or none]
 Findings: [ID, level, criterion, location, trigger and consequence, evidence -> fix]
 Unverified: [required coverage gaps or none]

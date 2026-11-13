@@ -116,7 +116,7 @@ Files per task, one line each:
 Expected failures: [blind test files with their task IDs, by `references/blind-tests.md`, or none]
 
 Run each command once, from [working directory]:
-1. [test cmd: the full suite for a writer batch or a part check. The scope table in `SKILL.md` step 2 decides the commands for a fix round or a docs-only or script-only change]
+1. [test cmd: the full suite for a writer batch or a part check, with the part brief's slow-tests flag. The scope table in `SKILL.md` step 2 decides the commands for a fix round or a docs-only or script-only change]
 2. [lint cmd]
 3. [build cmd]
 
@@ -125,8 +125,9 @@ Rules:
 - A command that cannot run is unavailable. Report its exact error. Do not substitute another command
 - A failing test in an Expected failures file → `expected: blind test [ID]`. Attribute any other failing test to the task whose Files hold its path. No such task → `unattributed`
 
-Report back in at most 15 lines, plus one line per failing test:
-- First line: `PASS` when every command passed, otherwise `FAIL`, then the test counts as `N passed, M failed`
+Report back in at most 15 lines, plus one line per failing test and one per slow test:
+- First line: `PASS` when every command passed, otherwise `FAIL`, then the test counts and wall-clock as `N passed, M failed in m:ss`, the time from the runner's summary line or `time`
 - Per command: command, working directory, pass / fail / unavailable, and the first error line on a fail
 - Per failing test: test name → task ID or `unattributed`
+- Slowest: the ten slowest tests with their times, when the run printed them
 ```

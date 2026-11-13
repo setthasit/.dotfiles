@@ -69,7 +69,7 @@ Three stores survive an interruption: the plan checkboxes, the `progress.md` led
 ## Writer checks - off - part 2.1
 ## 2/2.3 writer report
 ## Verification - 2/2.3, 2/2.4
-PASS. `412 passed, 0 failed`
+PASS. `412 passed, 0 failed in 6:02`
 ## Task review - 2/2.3
 ## Decision - 2/2.3
 Score: 94. Decision: FIX. Deductions: Standards S1 minor -3, S2 minor -3

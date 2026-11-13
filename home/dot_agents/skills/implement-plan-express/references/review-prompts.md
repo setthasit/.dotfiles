@@ -5,9 +5,9 @@ Fill every bracket. `[Base]` is the `Base:` line in `progress.md`. Every judge s
 ## VERIFY
 
 ```
-From [repo root], run: [only the test, lint, and build commands recorded in the requirements step: the full suite, never a subset].
+From [repo root], run: [only the test, lint, and build commands recorded in the requirements step: the full suite, never a subset, with the slow-tests flag when recorded].
 Attribute each failing test to the path of its test file.
-Report at most 15 lines plus one per failing test: PASS or FAIL with `N passed, M failed` first, then each command → pass, fail, or unavailable with its first error line.
+Report at most 15 lines plus one per failing test and one per slow test: PASS or FAIL with `N passed, M failed in m:ss` first, the wall-clock from the runner's summary line or `time`, then each command → pass, fail, or unavailable with its first error line, then the ten slowest tests with their times when the run printed them.
 ```
 
 ## REVIEW
