@@ -98,6 +98,10 @@ A leaf writes the unit tests for its own change: its `Files` line lists the test
   - [ ] 2.4: Add validation rules                     ← unit tests included
 ```
 
+- A test file already covers the code the leaf changes → `Files` names that file as `test`, so the leaf adds its cases there. A new test file only for code no test file covers
+- Two leaves that add cases to one test file take a `Blocked by` edge, like any shared path
+- A scenario a blind test proves gets no unit test repeating its assertion. The leaves' unit tests cover only the branches the blind test does not reach
+
 A separate test leaf only for:
 
 - an integration or end-to-end test spanning several leaves. It is a blind test of them: `## Blind Tests`

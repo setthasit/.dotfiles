@@ -59,7 +59,7 @@ Files: modify `{path}`; test `{path}`
 Blocked by: none
 Contract: {published interface | storage shape | seam | internal} - {its symbols and the path that defines them}. {Only when two or more leaves consume what this leaf creates: delete the line otherwise}
 Read first: `{path:line}` ({what to copy from it}); `{path:line}` ({contract to honour})
-Change: {concrete identifiers, signatures, expected outputs}. {With a blind test against it: callable stubs that fail at call time, each in its consumer's file, listed in `Files`.} Unit tests for each scenario served
+Change: {concrete identifiers, signatures, expected outputs}. {With a blind test against it: callable stubs that fail at call time, each in its consumer's file, listed in `Files`.} Tests for each scenario served, at its one level, added to the existing test file when one covers this code
 Done when: {observable check}; `{test name}` passes
 
 #### 1.2: {Subtask}

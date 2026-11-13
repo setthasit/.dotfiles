@@ -63,7 +63,7 @@ Deviation: reused `RetryPolicy` instead of a new helper
 2. Shape it for parallel writers:
    - A leaf owns its `Files`. Two leaves that edit one file merge into one leaf or take a `Blocked by` edge
    - A leaf that creates a symbol other leaves call goes first and states its signature in `Change`. Its consumers are blocked by it, and by no other consumer unless both edit one file
-   - Each leaf tests its own scenarios in a test file no other leaf edits
+   - Each leaf tests its own scenarios, each at one level, by **One behaviour, one test** in `~/.agents/skills/clean-code/references/test-quality.md`. A test file already covers the code it changes → `Files` names that file, so the leaf adds its cases there. Two leaves that need one test file follow the first bullet
 3. Give each leaf a `Writer:` line, from the first row that matches:
 
    | Writer | Leaf |
