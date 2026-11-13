@@ -67,8 +67,8 @@ Your tests fail until those tasks land: a run of your own test cases failing for
 
 ### Rules
 - Implement ONLY this task. No extra features, no drive-by refactors
-- Add or update tests covering the scenarios served, asserting real values
-- Run only the tests related to your change before reporting: the test files in Files, plus the tests that load a file you changed. [related-test command from the part brief, or "Find them by searching the test folder for each changed file's path or exported name"]. Never run the full suite: VERIFY runs it. No related test found → say so in the report
+- Add or update tests covering the scenarios served, asserting real values. Before writing one, read **One behaviour, one test** and **Fast and parallel-safe** in `~/.agents/skills/clean-code/references/test-quality.md`: extend an existing test before adding one, and parametrize cases that differ only in data
+- Run only the tests related to your change before reporting: the test files in Files, plus the tests that load a file you changed. [related-test command from the part brief, or "Find them by searching the test folder for each changed file's path or exported name"], [with the part brief's order-check and slow-tests flags, when it names them]. Never run the full suite: VERIFY runs it. No related test found → say so in the report
 - A stop hook may run the repo's writer checks when you finish and send a failure back. Fix a failure inside Files and finish again. A failure still there, or outside Files → name each failing check under Verification in your report
 - Every command that starts the app, a server, a game, or any long job runs under a time limit, such as `timeout <seconds>`. A run that hits the limit is a failure to report, never a reason to run it again without one
 - A driver, smoke, or soak script: look in the repo's tools and in [plan dir]/scripts/ first. A script later tasks or phases will run again belongs in the repo, and only when Files names it. A one-off goes in [scripts directory]/ and is named in your report
@@ -88,7 +88,7 @@ Your tests fail until those tasks land: a run of your own test cases failing for
 Write the full report to [report directory]/[phase]-[ID]-writer.md:
 - Done when: each line → holds / does not hold, with the exact command run and the output line that proves it
 - Files changed, one line each with the reason
-- Tests added/updated (names only)
+- Tests added/updated (names only), the count of test cases added and removed, and the slowest new case with its time
 - Self-check and Proof, with the evidence and commands that file asks for (writer proof on only)
 - Verification: each command run, pass/fail, failing test names only (no full output)
 - Deviations from the plan, and why
@@ -99,7 +99,7 @@ Then return at most 10 lines:
 - Done when: one line per line → holds / does not hold, the command, and the output line that proves it
 - Self-check: one line, by that file (writer proof on only)
 - Proof: one line per shape that file names, outside the cap (writer proof on only)
-- Tests run: the related-test command, pass/fail with counts
+- Tests run: the related-test command, pass/fail with counts, cases added and removed, and the slowest new case with its time
 - Worktree and Commits: as the Writer section names them (task worktrees only)
 - Deviations: none, or one line each
 - Not verified: none, or one line each

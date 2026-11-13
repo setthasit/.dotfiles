@@ -11,13 +11,13 @@ Goal of the feature: [one sentence from requirements.md]
 
 Read task [ID] in [plan.md path]: its Serves, Files, Blocked by, Read first, Change, and Done when lines are your task. Read scenarios [IDs] in [requirements.md path], each block in full.
 
-Commands: related tests: [command, or "search the tests for each changed file's path or exported name"]. Lint: [command or none].
+Commands: related tests: [command with the order-check and slow-tests flags when recorded, or "search the tests for each changed file's path or exported name"]. Lint: [command or none].
 Run rules: [the `Run rules:` line from progress.md, or none].
 
 ### Rules
 - Other writers are editing other files in this tree right now, so a test outside your Files may fail mid-edit
 - The plan gives pointers, not code. Read the Read first lines and the nearest real example, then write what fits the repo. Deviate when the repo demands it, and say so
-- Add or update tests for every scenario served, asserting real values, in the test files Files names
+- Add or update tests for every scenario served, asserting real values, in the test files Files names. Before writing one, read **One behaviour, one test** and **Fast and parallel-safe** in `~/.agents/skills/clean-code/references/test-quality.md`: extend an existing test before adding one, and parametrize cases that differ only in data
 - Run the related tests and lint for your files only, never the full suite: it runs once, after every task
 - Every command that starts the app, a server, or a long job runs under `timeout <seconds>`
 - A change to a web UI, mobile screen, TUI, or CLI → leave it runnable. A visual change uses the repo's components and design tokens, never a hand-rolled colour, spacing, or radius
@@ -28,7 +28,7 @@ Run rules: [the `Run rules:` line from progress.md, or none].
 Status: COMPLETE | INCOMPLETE
 Done when: [each line → holds | does not hold, the command, and the output line that proves it]
 Files changed: [path, one line each]
-Tests: [command → pass/fail with counts]
+Tests: [command → pass/fail with counts, cases added and removed, the slowest new case with its time]
 Deviations: [none, or one line each]
 Reach it: [route, screen, or command that shows the change, or none]
 Not verified: [none, or one line each]

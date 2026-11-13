@@ -24,7 +24,7 @@ Plan: [plan.md path], for each task's Files and Done when. Deviations the writer
 ### Judge
 1. Spec: each scenario → the test (file and name) that proves it, or Unserved. Each Mandatory line holds, with evidence. Nothing in the diff goes beyond the Goal or into a Non-goal
 2. Seams: separate writers built these tasks in parallel without seeing each other. Look for duplicated helpers, a caller and callee that disagree on a contract, and naming or error handling that differs between tasks
-3. Standards: the `clean-code` skill on the diff
+3. Standards: the `clean-code` skill on the diff, and STANDARDS 5 of `~/.agents/skills/implement-plan-execution/references/review-prompts.md` on every test the diff adds, with the VERIFY report's slowest tests as evidence
 4. Hygiene: no plan filename, task ID, phase number, or requirement ID anywhere in the diff. No debug leftovers. No file outside every task's Files without a reported deviation
 
 ### Output - at most 25 lines plus one per finding
