@@ -63,7 +63,7 @@ Line-level rules live here. Where a boundary goes (interface depth, seam placeme
 
 ## Tests
 
-Writing or reviewing a test, or choosing what to mock: [references/test-quality.md](references/test-quality.md).
+Writing or reviewing a test, choosing what to mock, deciding whether a test is needed at all, or a slow or parallel-unsafe test: [references/test-quality.md](references/test-quality.md).
 
 # Comments
 
