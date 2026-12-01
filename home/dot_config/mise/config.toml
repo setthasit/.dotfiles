@@ -14,9 +14,9 @@ rust = "1.98.1"
 # neovim, herdr, and lua come from pacman, so none is pinned here.
 
 # CLIs pinned to an exact version. Bump deliberately, not with `omarchy update`.
-claude = "2.1.322"
-codex = "0.167.2"
-opencode = "2.2.7"
+claude = "2.1.330"
+codex = "0.172.0"
+opencode = "2.4.3"
 gh = "2.103.3"
 uv = "0.13.6"
 terraform = "1.14.3"
@@ -38,7 +38,7 @@ shellcheck = "0.11.0"
 "npm:@sentry/wizard" = "9.1.0"
 
 # ACP bridge for codecompanion.nvim.
-"npm:@agentclientprotocol/claude-agent-acp" = "0.106.0"
+"npm:@agentclientprotocol/claude-agent-acp" = "0.113.0"
 
 [settings]
 # Honour .nvmrc in existing repos so per-project node pins keep working.
