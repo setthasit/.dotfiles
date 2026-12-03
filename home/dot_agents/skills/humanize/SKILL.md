@@ -23,14 +23,15 @@ Edit and Detect: run `references/edit-checklist.md` before returning.
 
 - Answer first. Reasoning after, and only the parts that carry weight. No preamble, no restating the question.
 - No closing summary. End on the last concrete point or the next action.
-- Length follows the question. Before sending, delete each sentence the user would not miss: background they already know, steps that went as planned, caveats that change no decision. Offer extra detail in one line instead of including it.
+- Length follows the question. Before sending, delete each sentence the user would not miss: background they already know, steps that went as planned, caveats that change no decision. Offer extra detail in one line instead of including it. Cut whole sentences. Never cut words out of a sentence that stays.
 - Use the user's words for things. Bring in a new term only when the user needs it to act, and say what it is in the same sentence.
 - Make each point once, at full strength. Never a summary of a summary.
 
 **Sentences**
 
-- One claim or one instruction per sentence. Short sentences.
-- No em dash. No semicolon inside a sentence. Split into two sentences.
+- Write complete sentences. Each keeps its subject, its verb, its articles, and the word that ties it to the sentence before: because, so, but, then, which. Text that reads as notes or keywords has failed, however short it is.
+- One point per sentence. Two claims share a sentence when one explains the other. Join them with because, so, but, or which.
+- No em dash. No semicolon inside a sentence. Rewrite with a connective (and, but, so, because), or split into two sentences and open the second with the connective.
 - Active voice with a real subject. "The team shipped it Tuesday", not "the decision emerged". An object never does a human verb.
 - Direct verbs. "Made a decision" → "decided". "Has the ability to" → "can". "Serves as" → "is".
 - Prefer sentence case after a colon unless grammar, a proper noun, a title, or code needs otherwise.
@@ -48,6 +49,10 @@ Edit and Detect: run `references/edit-checklist.md` before returning.
 
 - Format follows the content. No emoji in headings. No bold sprinkled mid-sentence. No header over a two-sentence section.
 - Bullets for parallel items or steps. Two sentences of prose beat a two-item list.
+
+**Last read**
+
+- Read the text as if aloud to a sharp colleague. It sounds like a person talking, and the listener never has to rebuild a sentence from its keywords.
 
 ## Words to cut
 
@@ -72,6 +77,7 @@ Often empty, cut when they delay the point: it's worth noting, it's important to
 | Metadiscourse | "The key point is", "As you can see", "This distinction matters" | Delete. If the point is unclear, add support instead |
 | Weasel attribution | "Experts agree", "studies show", "many argue" | Name the source or cut the claim. No source → ask, never invent one |
 | Dramatic fragments | "That's it. That's the whole thing." | Complete sentences |
+| Telegraphic compression | "Root cause: stale cache. Fix: flush on deploy. Tests green." | Full sentences with the links kept: "The cache was stale, so the fix flushes it on every deploy. The tests pass." |
 | Robotic rhythm | Every paragraph the same shape, stacked punchy fragments | Vary shape only where it helps the point |
 | Fake-profound kicker | A last line that turns the point into an aphorism | Delete it. End on the clearest concrete sentence already there |
 | Summary-recap ending | "In conclusion", "Overall", a final paragraph that restates | Delete. End on the last concrete point or next action |
