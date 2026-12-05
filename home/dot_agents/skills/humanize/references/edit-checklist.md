@@ -22,7 +22,7 @@ Reached from `SKILL.md` in Edit or Detect mode, before returning. Answer each li
 8. Active voice with real subjects, and direct verbs, where the draft supports them.
 9. Tangled sentences are split. Clear spoken cadence stays.
 10. No word from the cut lists remains outside a quote.
-11. No em dash. No semicolon inside a sentence.
+11. No em dash. No semicolon inside a sentence. No colon after a complete clause.
 
 ## Patterns
 

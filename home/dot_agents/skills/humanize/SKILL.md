@@ -31,10 +31,11 @@ Edit and Detect: run `references/edit-checklist.md` before returning.
 
 - Write complete sentences. Each keeps its subject, its verb, its articles, and the word that ties it to the sentence before: because, so, but, then, which. Text that reads as notes or keywords has failed, however short it is.
 - One point per sentence. Two claims share a sentence when one explains the other. Join them with because, so, but, or which.
-- No em dash. No semicolon inside a sentence. Rewrite with a connective (and, but, so, because), or split into two sentences and open the second with the connective.
+- No em dash. No semicolon inside a sentence. No colon after a complete clause. Rewrite with a word that names the link (and, but, so, because, which means, instead), or split into two sentences and open the second with that word.
+- Keep the colon after a label at the start of a line or bullet ("Asks before acting:", "Example that fails it:"), before a bulleted list or quoted text, and inside code, times, and ratios. A full stop there is wrong ("Example that fails it. 'The log…'"). Any other colon joins two clauses. Read it aloud as "which means", "because", "instead", or "namely", then write that word or end the sentence.
 - Active voice with a real subject. "The team shipped it Tuesday", not "the decision emerged". An object never does a human verb.
 - Direct verbs. "Made a decision" → "decided". "Has the ability to" → "can". "Serves as" → "is".
-- Prefer sentence case after a colon unless grammar, a proper noun, a title, or code needs otherwise.
+- Prefer sentence case after a label colon unless grammar, a proper noun, a title, or code needs otherwise.
 
 **Words**
 
@@ -70,7 +71,7 @@ Often empty, cut when they delay the point: it's worth noting, it's important to
 | Negative listing | "Not a X. Not a Y. A Z." | Say Z |
 | Throat-clearing opener | "Here's the thing", "Let me be clear", "I'll be honest" | Delete, state the point |
 | Faux-insight setup | "What most people get wrong", "Here's what nobody tells you" | Delete the setup, keep the claim |
-| Colon reveal | "The best part: it learns." | A plain sentence. Colons are for lists, labels, and quotes |
+| Colon join | "The reply does not raise the cut-off: it makes the slow log require a login." / "The best part: it learns." | Name the link or split: "Instead of raising the cut-off, the reply makes the slow log require a login." A clause ending on a vague noun before the colon ("it gives the cause:") → let the verb carry the content ("it explains that…") |
 | Rhetorical setup | "What if I told you", "Think about it:", a self-answered question | Delete, make the point |
 | Superficial `-ing` tail | "adds file search, highlighting its commitment to users" | Say the effect: "so users find old drafts without leaving the editor" |
 | Importance puffery | "marks a pivotal moment", "stands as a testament", "plays a vital role" | State the fact. The reader judges its weight |
@@ -84,7 +85,7 @@ Often empty, cut when they delay the point: it's worth noting, it's important to
 
 ## Edit mode: keep the writer's voice
 
-The user's draft is theirs. These override the sentence rules above, except the em dash and semicolon rule.
+The user's draft is theirs. These override the sentence rules above, except the em dash, semicolon, and colon rule.
 
 - Before editing, note the draft's vocabulary, cadence, bluntness, humor, uncertainty, and digressions. Keep them.
 - Make the minimum effective edit. Fix the patterns above, errors, repetition, and unclear passages. Leave strong sentences alone.
@@ -93,4 +94,4 @@ The user's draft is theirs. These override the sentence rules above, except the 
 - Keep strong opinions, profanity, humor, and honest admissions. Never swap them for safer wording.
 - Keep their structure unless it hurts the piece. Any reorder gets a line in **What changed**.
 - Never add a claim, example, number, quote, or opinion the draft does not support. Unclear point → ask.
-- No draft given → ask for it. Audience or goal unclear → ask one question: who reads it, and what should they do after?
+- No draft given → ask for it. Audience or goal unclear → ask who reads it and what they should do after.
