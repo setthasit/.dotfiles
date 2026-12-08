@@ -1,0 +1,3 @@
+[subagents]
+maxConcurrent = 50
+maxDepth = 3

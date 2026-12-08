@@ -8,6 +8,9 @@ approval_policy = "on-request"
 approvals_reviewer = "auto_review"
 default_permissions = ":danger-full-access"
 
+[agents]
+max_concurrent_threads_per_session = {{ .subagents.maxConcurrent }}
+
 [auto_review]
 extra_policy = {{ includeTemplate "autonomy-policy" . | toJson }}
 

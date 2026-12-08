@@ -313,6 +313,32 @@ class StatusTest(PlanCheckTest):
                 self.assertEqual(code, 0, output)
                 self.assertIn(f"batch: {batch}\n", output)
 
+    def test_rolling_releases_dependencies_while_independent_tasks_are_running(self):
+        leaves = [
+            leaf("1.1"),
+            leaf("1.2"),
+            leaf("1.3"),
+            leaf("1.4", blocked_by="1.1"),
+            leaf("1.5", blocked_by="1.4"),
+        ]
+        plan_dir = self.plan({"plan.md": phase_text(leaves), "progress.md": self.BRANCH})
+        phase_file = plan_dir / "plan.md"
+        code, output = self.run_script("status", plan_dir, "--rolling")
+        self.assertEqual(code, 0, output)
+        self.assertIn("batch: 1.1 1.2 1.3\n", output)
+
+        leaves[0]["done"] = True
+        phase_file.write_text(phase_text(leaves))
+        code, output = self.run_script("status", plan_dir, "--rolling", "--running", "1.2,1.3")
+        self.assertEqual(code, 0, output)
+        self.assertIn("batch: 1.4\n", output)
+
+        leaves[3]["done"] = True
+        phase_file.write_text(phase_text(leaves))
+        code, output = self.run_script("status", plan_dir, "--rolling", "--running", "1.2,1.3")
+        self.assertEqual(code, 0, output)
+        self.assertIn("batch: 1.5\n", output)
+
     def test_running_leaves_and_their_paths_are_skipped(self):
         leaves = [
             leaf("1.1", files="modify `src/a.py`"),

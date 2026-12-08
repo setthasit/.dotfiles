@@ -109,6 +109,7 @@ def verify_rpc(env, project):
             server.stdin.flush()
             response = request(2, "config/read", {"includeLayers": True})
             config = response["config"]
+            assert config["agents"]["max_concurrent_threads_per_session"] == 50
             assert config["model"] == rendered["model"]
             assert config["model_reasoning_effort"] == rendered["model_reasoning_effort"]
             assert config["approval_policy"] == "on-request"

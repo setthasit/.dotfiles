@@ -126,6 +126,7 @@ No host has managed ask rules or command allowlists. Claude Code's one allow exc
 
 **Codex**
 
+- `agents.max_concurrent_threads_per_session` gives the agent tree 50 spawned-thread slots, excluding the main thread. Codex's V2 backend ignores `agents.max_depth`, so this setting does not enforce a nesting limit.
 - `project-edit` extends `:workspace` with network access, secret denies, and read-only Codex config and policy files. `project-read` extends it, makes the workspace read-only, and turns off command network access.
 - `approval_policy = "on-request"` sends eligible requests to automatic review. A full-access command requests no approval, so automatic review never sees it. MCP and explicit approval requests still go through it.
 - `rules/managed.rules` holds only `forbidden` entries. A forbidden match wins over a saved local allow rule.
@@ -145,7 +146,7 @@ The config uses OpenCode 2's native format: one ordered `permissions` list in `o
 - Project config and agent permissions can override the global rules.
 - `--auto` approves only what no rule denies, and a saved "always" approval never overrides a configured deny. Omarchy's `c` alias runs `opencode --auto`.
 - Every MCP server sets `codemode: false`, so each MCP tool stays a direct tool under its own `<server>_<tool>` rule instead of running through Code Mode's `execute`.
-- Only the thirteen roles can be spawned. `general` and `explore` are off. `experimental.subagent_depth` is 2, so a lead can spawn `planner` or `coordinator` and they can spawn their roles. `experimental.todo` turns on `todowrite`, which only `coordinator` may use.
+- `experimental.subagent_depth` allows three layers below the main session. The thirteen managed roles still use lead → planner/coordinator → leaf. `general` and `explore` are off. `experimental.todo` turns on `todowrite`, which only `coordinator` may use.
 - OpenCode 2 checks the caller's `subagent` rules, refuses a resume of a session that is not the caller's child, and does not expand `@` mentions in a subagent prompt. It does switch a resumed child to whichever agent the call names, so a planner's session could continue as a coordinator. `home/dot_config/opencode/plugins/subagent-guard/index.js` refuses that resume, and refuses a `model` argument so each role keeps its configured model.
 - `cli.json` belongs to the terminal client, and Omarchy sets its theme there. `modify_cli.json` merges in only `attention`: notifications on, sound off.
 - Web search asks you to pick a provider on first use and remembers it.

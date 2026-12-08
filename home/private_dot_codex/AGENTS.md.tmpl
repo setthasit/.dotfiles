@@ -25,7 +25,7 @@ Apply the shared rules above using the tools exposed in this session.
 - Never delegate to the built-in `default`, `worker`, or `explorer` roles.
 - Only `planner` and `coordinator` can delegate further. Planner delegates read-only investigation to `scout`. Coordinator dispatches the leaf roles in the `implement-plan-execution` skill, never another planner or coordinator.
 - Planner loads `implementation-plan-creator` before planning. Coordinator loads `implement-plan-execution` before coordinating. Claude's `skills:` preload is not carried into Codex role files.
-- A parallel dispatch uses the runtime's available slots across the whole agent tree. Count the lead and active planner or coordinator too. Dispatch in bounded waves when the batch exceeds capacity. Wait for each wave before dispatching the next. Collect every required report before verification, acceptance, or close-out.
+- The session has {{ .subagents.maxConcurrent }} slots for spawned threads, shared across every layer. The main thread does not take a slot. Count active planners and coordinators. If a plan batch exceeds capacity, send it in smaller waves and collect every required report before verification, acceptance, or close-out.
 - Role instruction bodies come from Claude's agent files. Tool names in those bodies use this map.
 - Reviewers never call MCP tools or the network.
 - The default session and writer roles run without a command sandbox. Planner and coordinator select `project-edit`. Read-only roles retain the `project-read` permission profile. Tester and uxui-design-review may write scratch evidence and operate local software, but never edit project files.

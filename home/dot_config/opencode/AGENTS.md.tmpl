@@ -26,7 +26,7 @@ Apply the shared rules above using the tools exposed in this session.
 
 - Agent bodies come from Claude's agent files through the Codex templates. Interpret their tool names using this map.
 - `general` and `explore` are disabled. Primary agents are not delegation targets.
-- Only planner and coordinator can delegate. Planner spawns scouts. Coordinator spawns the execution skill's eleven leaf roles. Neither can spawn a planner or coordinator. `experimental.subagent_depth: 2` permits lead → planner/coordinator → leaf.
+- `experimental.subagent_depth` allows {{ .subagents.maxDepth }} layers below the main session. Among the managed roles, planner can spawn scouts and coordinator can spawn the execution skill's eleven leaf roles.
 - Planner loads `implementation-plan-creator`. Coordinator loads `implement-plan-execution`. Claude's `skills:` preload does not carry into OpenCode role files.
 - The managed subagent-guard plugin rejects a resume unless the session is the caller's child and already runs the named agent, and rejects any `model` argument. Each role runs on its configured model.
 - A foreground `subagent` call returns the report when the subagent's turn ends. Never resume the same session concurrently.

@@ -117,6 +117,8 @@ def protected_edit_failures(deny):
 def main():
     home = Path(sys.argv[1])
     settings = json.loads((home / ".claude/settings.json").read_text())
+    assert settings["env"]["CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS"] == "50"
+    assert settings["env"]["CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"] == "3"
 
     deny = settings["permissions"]["deny"]
     agent_roles.load()

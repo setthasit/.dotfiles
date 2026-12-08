@@ -132,7 +132,7 @@ def verify_secret_rules(sandbox, agents):
 def verify_config(home):
     config = json.loads((home / ".config/opencode/opencode.json").read_text())
     assert config["update"] == "disable" and config["share"] == "disabled"
-    assert config["experimental"]["subagent_depth"] == 2
+    assert config["experimental"]["subagent_depth"] == 3
     assert config["experimental"]["todo"] is True
     assert config["permissions"][0] == {"action": "*", "resource": "*", "effect": "allow"}
     assert all(rule["effect"] != "ask" for rule in config["permissions"]), "a global rule asks"
