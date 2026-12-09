@@ -2,7 +2,15 @@
 {{- $secrets := includeTemplate "opencode-secret-paths" . | fromJson -}}
 {{- $rules := includeTemplate "opencode-permission-rules" . | fromJson -}}
 {{- $default := include "private_dot_codex/default.config.toml" | fromToml -}}
-{{- $small := include "private_dot_codex/smol.config.toml" | fromToml -}}
+{{- $presets := list "default" "smol" "slow" "plan" "advisor" -}}
+{{- $summaryModels := list -}}
+{{- range $name := $presets -}}
+{{-   $profile := include (printf "private_dot_codex/%s.config.toml" $name) | fromToml -}}
+{{-   $summaryModels = append $summaryModels $profile.model -}}
+{{- end -}}
+{{- range .roles -}}
+{{-   $summaryModels = append $summaryModels .model -}}
+{{- end -}}
 {{- $permissions := list (dict "action" "*" "resource" "*" "effect" "allow") -}}
 {{- $permissions = concat $permissions $rules.read -}}
 {{- $permissions = append $permissions (dict "action" "edit" "resource" "*" "effect" "allow") -}}
@@ -46,10 +54,9 @@
   "providers": {
     "openai": {
       "models": {
-{{- range $index, $name := list "default" "smol" "plan" }}
-{{- $profile := include (printf "private_dot_codex/%s.config.toml" $name) | fromToml }}
+{{- range $index, $model := uniq $summaryModels }}
 {{- if $index }},{{ end }}
-        {{ $profile.model | toJson }}: {
+        {{ $model | toJson }}: {
           "settings": {"reasoningSummary": "auto"}
         }
 {{- end }}
@@ -59,7 +66,7 @@
   "agents": {
     "general": {"disabled": true},
     "explore": {"disabled": true},
-{{- range $name := list "default" "smol" "slow" "plan" "advisor" }}
+{{- range $name := $presets }}
 {{- $profile := include (printf "private_dot_codex/%s.config.toml" $name) | fromToml }}
     {{ ternary "build" $name (eq $name "default") | toJson }}: {
       "description": {{ printf "%s session model preset" $name | toJson }},
@@ -70,7 +77,7 @@
 {{- end }}
     },
 {{- end }}
-    "title": {"model": {{ printf "openai/%s" $small.model | toJson }}, "permissions": {{ $denyAll | toJson }}},
+    "title": {"model": "openai/gpt-6-luna", "permissions": {{ $denyAll | toJson }}},
     "summary": {"permissions": {{ $denyAll | toJson }}},
     "compaction": {"permissions": {{ $denyAll | toJson }}}
   },

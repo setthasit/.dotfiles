@@ -4,7 +4,6 @@ import re
 import shlex
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import ci_common  # refuses to run under python3 -O
@@ -92,12 +91,13 @@ def main():
     permissions = claude["permissions"]
     codex_rules_path = home / ".codex/rules/managed.rules"
     codex_rules = codex_rules_path.read_text()
-    reviewer_policy = tomllib.loads((home / ".codex/config.toml").read_text())["auto_review"]["extra_policy"]
+    autonomy_policy = (ci_common.SOURCE / ".chezmoitemplates/autonomy-policy").read_text()
 
     failures = baseline_failures(claude, codex_rules) + tier_mismatches(permissions, codex_rules_path)
     failures += stack_specific_entries({
         "Claude Code": [*permissions["deny"], *claude["autoMode"]["soft_deny"]],
-        "Codex": [*codex_rules.splitlines(), *reviewer_policy.splitlines()],
+        "Codex": codex_rules.splitlines(),
+        "Shared autonomy policy": autonomy_policy.splitlines(),
     })
     if failures:
         sys.exit("\n".join(f"FAIL: {failure}" for failure in failures))

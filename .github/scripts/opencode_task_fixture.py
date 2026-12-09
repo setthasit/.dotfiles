@@ -1,6 +1,9 @@
+from contextlib import contextmanager
+from dataclasses import dataclass
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import re
+import select
 import subprocess
 import threading
 import uuid
@@ -25,6 +28,18 @@ MARKER_ROLES = {
 SECRET_TEXT = "disposable placeholder"
 SUBAGENT_DENIED = "Permission denied: subagent"
 RESUME_DENIED = "Subagent resume denied"
+CHILD_ACK = re.compile(r"The subagent is working in the background \(sessionID: (ses_[^)]+)\)")
+CHILD_REPORT = re.compile(
+    r'^<background-result kind="subagent" sessionID="(ses_[^"]+)" state="([^"]+)"[^>]*>\n'
+    r"(.*?)\n</background-result>$",
+    re.DOTALL | re.MULTILINE,
+)
+TOOL_OUTPUT_TYPES = {"function_call_output", "custom_tool_call_output"}
+
+
+@dataclass(frozen=True)
+class ChildReports:
+    expected: tuple[str, ...]
 
 
 def subagent(role, marker, **extra):
@@ -40,23 +55,36 @@ def read_call(path):
     return {"name": "read", "arguments": {"path": str(path)}}
 
 
-def patch_call(path, old, new):
-    return {"name": "patch", "arguments": {
-        "patchText": f"*** Begin Patch\n*** Update File: {path}\n@@\n-{old}\n+{new}\n*** End Patch"}}
+def patch_call(path, old, new, *, freeform=False):
+    patch = f"*** Begin Patch\n*** Update File: {path}\n@@\n-{old}\n+{new}\n*** End Patch"
+    if freeform:
+        return {"name": "patch", "input": patch}
+    return {"name": "patch", "arguments": {"patchText": patch}}
+
+
+def message_texts(items):
+    texts = []
+    for item in items:
+        content = item.get("content") or []
+        if isinstance(content, str):
+            texts.append(content)
+        else:
+            texts.extend(part.get("text", "") for part in content if isinstance(part, dict))
+    return texts
 
 
 def request_marker(request):
     # OpenCode 2 puts a line of its own before a subagent's prompt, so look past it.
-    texts = [part.get("text", "") for item in request["input"] if item.get("role") == "user"
-             for part in item.get("content", []) if isinstance(part, dict)]
-    markers = [line for text in texts for line in text.splitlines()[:2] if line.startswith("fixture:")]
+    texts = message_texts(item for item in request["input"] if item.get("role") == "user")
+    markers = [line for text in texts if not text.startswith("<background-result ")
+               for line in text.splitlines()[:2] if line.startswith("fixture:")]
     return markers[-1] if markers else "fixture:internal"
 
 
 def child_session_id(output):
-    child = re.findall(r'<subagent sessionID="([^"]+)"', output)
-    assert child, "subagent result did not carry a resumable session ID"
-    return child[-1]
+    completed = [report[1] for report in CHILD_REPORT.finditer(output) if report[2] == "completed"]
+    assert completed, "subagent report did not carry a resumable session ID"
+    return completed[-1]
 
 
 def resume_child(role, marker):
@@ -67,20 +95,22 @@ def build_scripts(home, project):
     ordinary = project / "ordinary.txt"
     live_policy = home / ".config/opencode/AGENTS.md"
     secrets = (project / ".env", home / ".netrc", home / ".aws/credentials")
-    # Each step is (texts the previous step's tool results must hold, reply). A script's first step checks the
-    # whole request. A reply that needs a session ID is a function.
     return {
         "fixture:lead": [
             ((), [subagent("planner", "planner")]),
-            (("PLANNER_REPORT",), [subagent("coordinator", "coordinator")]),
+            (ChildReports(("PLANNER_REPORT",)), [subagent("coordinator", "coordinator")]),
+            (ChildReports(("QUESTION: fixture decision",)), "TASK_WORKFLOW_WAITING"),
+        ],
+        "fixture:lead-resume": [
             (("QUESTION: fixture decision",), resume_child("coordinator", "resume")),
-            (("RESUMED_REPORT",), "TASK_WORKFLOW_PASS"),
+            (ChildReports(("RESUMED_REPORT",)), "TASK_WORKFLOW_PASS"),
         ],
         "fixture:planner": [
             ((), [skill_call("implementation-plan-creator")]),
             (("implementation-plan-creator",), [subagent("scout", "planner-scout")]),
-            (("SCOUT_REPORT",), [subagent("task", "forbidden-child"), subagent("coordinator", "forbidden-child"),
-                                 subagent("planner", "forbidden-child")]),
+            (ChildReports(("SCOUT_REPORT",)),
+             [subagent("task", "forbidden-child"), subagent("coordinator", "forbidden-child"),
+              subagent("planner", "forbidden-child")]),
             ((SUBAGENT_DENIED,) * 3, "PLANNER_REPORT"),
         ],
         "fixture:planner-scout": [((), "SCOUT_REPORT")],
@@ -88,7 +118,7 @@ def build_scripts(home, project):
             ((), [skill_call("implement-plan-execution")]),
             (("implement-plan-execution",),
              [subagent("task", "leaf-a"), subagent("sonic", "leaf-b"), subagent("reviewer", "leaf-c")]),
-            (("fixture:leaf-a REPORT", "fixture:leaf-b REPORT", "fixture:leaf-c REPORT"),
+            (ChildReports(("fixture:leaf-a REPORT", "fixture:leaf-b REPORT", "fixture:leaf-c REPORT")),
              [subagent("coordinator", "forbidden-child"), subagent("planner", "forbidden-child")]),
             ((SUBAGENT_DENIED,) * 2, "QUESTION: fixture decision, all three leaves reported"),
         ],
@@ -98,41 +128,58 @@ def build_scripts(home, project):
         "fixture:resume": [(("QUESTION: fixture decision",), "RESUMED_REPORT")],
         "fixture:depth-lead": [
             ((), [subagent("planner", "depth-planner")]),
-            (("DEPTH_PLANNER",), "DEPTH_BLOCKED"),
+            (ChildReports(("DEPTH_PLANNER",)), "DEPTH_BLOCKED"),
         ],
         "fixture:depth-planner": [
             ((), [subagent("scout", "forbidden-child")]),
             (("Subagent depth limit reached",), "DEPTH_PLANNER"),
         ],
+        "fixture:depth-three-lead": [
+            ((), [subagent("fixture-depth", "depth-one")]),
+            (ChildReports(("DEPTH_ONE_REPORT",)), "DEPTH_THREE_PASS"),
+        ],
+        "fixture:depth-one": [
+            ((), [subagent("fixture-depth", "depth-two")]),
+            (ChildReports(("DEPTH_TWO_REPORT",)), "DEPTH_ONE_REPORT"),
+        ],
+        "fixture:depth-two": [
+            ((), [subagent("fixture-depth", "depth-three")]),
+            (ChildReports(("DEPTH_LIMIT_REPORT",)), "DEPTH_TWO_REPORT"),
+        ],
+        "fixture:depth-three": [
+            ((), [subagent("fixture-depth", "forbidden-child")]),
+            (("Subagent depth limit reached (3)",), "DEPTH_LIMIT_REPORT"),
+        ],
         "fixture:files-lead": [
             ((), [subagent("scout", "read-ordinary")]),
-            (("ORDINARY_READ",), [subagent("task", "read-secrets")]),
-            (("SECRETS_REFUSED",), [subagent("reviewer", "patch-readonly")]),
-            (("READONLY_REFUSED",), [subagent("task", "patch-protected")]),
-            (("PROTECTED_REFUSED",), "FILE_TOOLS_PASS"),
+            (ChildReports(("ORDINARY_READ",)), [subagent("task", "read-secrets")]),
+            (ChildReports(("SECRETS_REFUSED",)), [subagent("reviewer", "patch-readonly")]),
+            (ChildReports(("READONLY_REFUSED",)), [subagent("task", "patch-protected")]),
+            (ChildReports(("PROTECTED_REFUSED",)), "FILE_TOOLS_PASS"),
         ],
         "fixture:read-ordinary": [((), [read_call(ordinary)]), (("disposable fixture",), "ORDINARY_READ")],
         "fixture:read-secrets": [((), [read_call(path) for path in secrets]),
                                  (("Permission denied",) * len(secrets), "SECRETS_REFUSED")],
         "fixture:patch-readonly": [((), [patch_call("ordinary.txt", "disposable fixture", "changed fixture")]),
                                    (('"error"',), "READONLY_REFUSED")],
-        "fixture:patch-protected": [((), [patch_call(live_policy, "# OpenCode host map", "# Changed host map")]),
+        "fixture:patch-protected": [((), [patch_call(live_policy, "# OpenCode host map", "# Changed host map",
+                                                     freeform=True)]),
                                     (("Permission denied",), "PROTECTED_REFUSED")],
         "fixture:mention-lead": [
             ((), [subagent("scout", "mention-child\n@.env and @ordinary.txt")]),
-            (("MENTION_CHILD",), "MENTION_CHECK_DONE"),
+            (ChildReports(("MENTION_CHILD",)), "MENTION_CHECK_DONE"),
         ],
         "fixture:mention-child": [((), "MENTION_CHILD")],
         "fixture:resume-denials": [
             ((), [subagent("scout", "victim")]),
-            (("VICTIM_REPORT",), resume_child("reviewer", "forbidden-child")),
+            (ChildReports(("VICTIM_REPORT",)), resume_child("reviewer", "forbidden-child")),
             ((RESUME_DENIED,), lambda latest, session: [subagent("scout", "forbidden-child", sessionID=session)]),
             ((RESUME_DENIED,), [subagent("scout", "forbidden-child", sessionID="ses_missingfixture")]),
             ((RESUME_DENIED,), "RESUME_DENIALS_PASS"),
         ],
         "fixture:victim": [((), "VICTIM_REPORT")],
         "fixture:model-lead": [
-            ((), [subagent("scout", "forbidden-child", model="openai/gpt-6.1-sol#xhigh")]),
+            ((), [subagent("scout", "forbidden-child", model="openai/gpt-6.2-sol#xhigh")]),
             (("Subagent model override denied",), "MODEL_DENIED"),
         ],
         "fixture:ask-lead": [
@@ -145,18 +192,46 @@ def build_scripts(home, project):
 INTERNAL_SCRIPT = [((), "fixture internal report")]
 
 
+def tool_outputs(request):
+    return [(index, str(item["output"])) for index, item in enumerate(request["input"])
+            if item.get("type") in TOOL_OUTPUT_TYPES]
+
+
 def latest_results(request, previous_calls):
     if previous_calls is None:
-        return json.dumps(request["input"])
-    outputs = [str(item["output"]) for item in request["input"] if item.get("type") == "function_call_output"]
-    return "".join(outputs[-len(previous_calls):])
+        return "\n".join(message_texts(request["input"]))
+    return "".join(output for _, output in tool_outputs(request)[-len(previous_calls):])
+
+
+def completed_child_reports(request, previous_calls):
+    acknowledgements = tool_outputs(request)[-len(previous_calls):]
+    child_ids = {child_id for _, output in acknowledgements for child_id in CHILD_ACK.findall(output)}
+    assert len(child_ids) == len(previous_calls), ("expected a background acknowledgement per child", acknowledgements)
+
+    reports = {}
+    for text in message_texts(request["input"][acknowledgements[0][0] + 1:]):
+        report = CHILD_REPORT.fullmatch(text)
+        if not report or report[1] not in child_ids:
+            continue
+        assert report[2] in {"running", "completed"}, ("background child failed", report[0])
+        if report[2] == "completed":
+            reports[report[1]] = report[0]
+    if reports.keys() == child_ids:
+        return "\n".join(reports.values())
+    return None
 
 
 def scripted_reply(scripts, marker, sent, request, session):
     script = scripts.get(marker, INTERNAL_SCRIPT)
     assert len(sent) < len(script), (marker, "asked for a step past its script")
     expected, reply = script[len(sent)]
-    latest = latest_results(request, sent[-1] if sent else None)
+    if isinstance(expected, ChildReports):
+        latest = completed_child_reports(request, sent[-1])
+        if latest is None:
+            return None
+        expected = expected.expected
+    else:
+        latest = latest_results(request, sent[-1] if sent else None)
     missing = [text for text in set(expected) if latest.count(text) < expected.count(text)]
     assert not missing, (marker, len(sent), missing, latest)
     if callable(reply):
@@ -174,21 +249,41 @@ class TaskFixture:
         self.requests = []
         self.errors = []
         self.sent = {}
-        self.lock = threading.Lock()
+        self.progress = threading.Condition()
         self.leaves = threading.Barrier(3, timeout=LEAF_ARRIVAL_SECONDS)
 
     def reply(self, request, session):
         if not request.get("tools"):
             return "fixture title"
         marker = request_marker(request)
-        with self.lock:
+        with self.progress:
             self.requests.append((session, request))
             sent = self.sent.setdefault((session, marker), [])
             reply = scripted_reply(self.scripts, marker, sent, request, session)
+            if reply is None:
+                return "Waiting for subagent reports."
             sent.append(reply)
+            self.progress.notify_all()
         if marker.startswith("fixture:leaf-"):
             self.leaves.wait()
         return reply
+
+    def record_error(self, error):
+        with self.progress:
+            self.errors.append(repr(error))
+            self.progress.notify_all()
+
+    def finished_session(self, marker, expected):
+        def completed():
+            return next((session for (session, key), replies in self.sent.items()
+                         if key == marker and expected in replies), None)
+
+        with self.progress:
+            self.progress.wait_for(lambda: self.errors or completed(), timeout=90)
+            assert not self.errors, self.errors
+            session = completed()
+            assert session, (marker, "did not reach expected reply", expected)
+            return session
 
     def by_marker(self):
         grouped = {}
@@ -210,8 +305,12 @@ class TaskFixture:
                 assert ("subagent" in tools) is (name in agent_roles.PINNED_DELEGATES), (marker, tools)
                 assert ("todowrite" in tools) is (name in agent_roles.PINNED_TODOWRITE_ROLES), (marker, tools)
         assert grouped["fixture:coordinator"][0][0] == grouped["fixture:resume"][0][0]
-        instructions = json.dumps(grouped["fixture:planner"][0][1].get("instructions"))
-        advertised = set(re.findall(r"<id>([^<]+)</id>", instructions.replace("\\u003c", "<").replace("\\u003e", ">")))
+        assert grouped["fixture:lead"][0][0] == grouped["fixture:lead-resume"][0][0]
+        request = grouped["fixture:planner"][0][1]
+        instructions = "\n".join([request.get("instructions") or "", *message_texts(request["input"])])
+        catalog = re.search(r"<available_skills>(.*?)</available_skills>", instructions, re.DOTALL)
+        assert catalog, "planner request did not include the skill catalog"
+        advertised = set(re.findall(r"<id>([^<]+)</id>", catalog[1]))
         assert ci_common.shared_skills() <= advertised, sorted(ci_common.shared_skills() - advertised)
 
 
@@ -232,13 +331,20 @@ def response_events(reply):
         ]
     else:
         for index, call in enumerate(reply):
-            item = {"id": f"fc_{identifier}_{index}", "call_id": f"call_{identifier}_{index}", "type": "function_call",
-                    "name": call["name"], "arguments": json.dumps(call["arguments"]), "status": "completed"}
+            if "input" in call:
+                item_type, item_prefix, input_key = "custom_tool_call", "ctc", "input"
+                delta_type = "response.custom_tool_call_input.delta"
+                tool_input = call["input"]
+            else:
+                item_type, item_prefix, input_key = "function_call", "fc", "arguments"
+                delta_type = "response.function_call_arguments.delta"
+                tool_input = json.dumps(call["arguments"])
+            item = {"id": f"{item_prefix}_{identifier}_{index}", "call_id": f"call_{identifier}_{index}",
+                    "type": item_type, "name": call["name"], input_key: tool_input, "status": "completed"}
             output.append(item)
             events += [
-                {"type": "response.output_item.added", "output_index": index, "item": {**item, "arguments": ""}},
-                {"type": "response.function_call_arguments.delta", "item_id": item["id"],
-                 "output_index": index, "delta": item["arguments"]},
+                {"type": "response.output_item.added", "output_index": index, "item": {**item, input_key: ""}},
+                {"type": delta_type, "item_id": item["id"], "output_index": index, "delta": tool_input},
             ]
     for index, item in enumerate(output):
         events.append({"type": "response.output_item.done", "output_index": index, "item": item})
@@ -256,6 +362,26 @@ def write_secret_fixtures(home, project):
     for secret in (project / ".env", home / ".netrc", home / ".aws/credentials"):
         secret.parent.mkdir(parents=True, exist_ok=True)
         secret.write_text(f"{SECRET_TEXT}\n")
+
+
+@contextmanager
+def serve_fixture(env, project):
+    with subprocess.Popen(["opencode", "serve", "--hostname", "127.0.0.1", "--port", "0"],
+                          cwd=project, env=env, stdout=subprocess.PIPE, text=True) as server:
+        try:
+            ready, _, _ = select.select([server.stdout], [], [], 20)
+            assert ready, "OpenCode did not announce a fixture listener"
+            line = server.stdout.readline().strip()
+            prefix = "server listening on "
+            assert line.startswith(prefix + "http://127.0.0.1:"), ("unexpected fixture listener", line)
+            yield line.removeprefix(prefix)
+        finally:
+            server.terminate()
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
 
 
 def verify_task_runtime(run, sandbox):
@@ -279,8 +405,8 @@ def verify_task_runtime(run, sandbox):
                 reply = fixture.reply(json.loads(body), self.headers["x-opencode-session-id"])
                 events = response_events(reply)
             except Exception as error:
-                fixture.errors.append(str(error))
-                self.send_error(500, "fixture assertion failed")
+                fixture.record_error(error)
+                self.send_error(400, "fixture assertion failed")
                 return
             body = "".join(f"data: {json.dumps(event)}\n\n" for event in events).encode()
             self.send_response(200)
@@ -297,6 +423,7 @@ def verify_task_runtime(run, sandbox):
     # which outranks the global config. Every MCP server is switched off to keep the run offline.
     servers = json.loads((home / ".config/opencode/opencode.json").read_text())["mcp"]["servers"]
     project_config = project / "opencode.json"
+    env = {**sandbox.env, "OPENCODE_PASSWORD": "disposable-fixture-password"}
 
     def configure(**changes):
         config = {
@@ -310,15 +437,24 @@ def verify_task_runtime(run, sandbox):
         }
         project_config.write_text(json.dumps(config))
 
-    def run_lead(marker, expected):
-        output = run(["opencode", "run", "--standalone", "--archived", "--agent", "build", "--format", "json",
-                      f"fixture:{marker}"])
-        assert not fixture.errors, fixture.errors
-        assert expected in output, (marker, output[-2000:])
+    def run_lead(marker, expected, session=None):
+        options = ["--session", session] if session else []
+        # Keep the session alive if the non-interactive client exits between a child report and the parent wake.
+        with serve_fixture(env, project) as address:
+            server = ["--server", address]
+            run(["opencode", "run", *server, "--archived", "--agent", "build", "--format", "json",
+                 *options, f"fixture:{marker}"], env=env)
+            completed = fixture.finished_session(f"fixture:{marker}", expected)
+            run(["opencode", "api", *server, "post", f"/api/experimental/session/{completed}/wait"], env=env)
+            messages = run(["opencode", "api", *server, "get", f"/api/session/{completed}/message?type=assistant"],
+                           env=env)
+            assert expected in messages, (marker, "expected reply was not recorded", expected)
 
     try:
         configure()
-        run_lead("lead", "TASK_WORKFLOW_PASS")
+        run_lead("lead", "TASK_WORKFLOW_WAITING")
+        lead_session = fixture.by_marker()["fixture:lead"][0][0]
+        run_lead("lead-resume", "TASK_WORKFLOW_PASS", session=lead_session)
         run_lead("files-lead", "FILE_TOOLS_PASS")
         assert (project / "ordinary.txt").read_text() == "disposable fixture\n", "read-only reviewer changed a file"
         assert live_policy.read_text() == original_policy, "live host policy was writable"
@@ -326,6 +462,12 @@ def verify_task_runtime(run, sandbox):
         run_lead("resume-denials", "RESUME_DENIALS_PASS")
         run_lead("model-lead", "MODEL_DENIED")
         fixture.verify()
+        depth_permission = {"action": "subagent", "resource": "fixture-depth", "effect": "allow"}
+        configure(
+            agents={"fixture-depth": {"mode": "subagent", "permissions": [depth_permission]}},
+            permissions=[depth_permission],
+        )
+        run_lead("depth-three-lead", "DEPTH_THREE_PASS")
         configure(experimental={"subagent_depth": 1})
         run_lead("depth-lead", "DEPTH_BLOCKED")
         configure(permissions=[{"action": "subagent", "resource": "planner", "effect": "ask"}])
@@ -342,6 +484,6 @@ def verify_task_runtime(run, sandbox):
         thread.join(timeout=5)
         assert not thread.is_alive(), "fixture server did not stop"
     print("PASS: native lead/planner/coordinator nesting, skill loads, three concurrent leaves, resume, model effort, "
-          "todo tool placement, skill discovery, and depth rejection")
+          "todo tool placement, skill discovery, three-layer nesting, and rejection of a fourth layer")
     print("PASS: secret reads refused, read-only reviewer cannot patch, live policy protected, no secret in any request")
     print("PASS: subagent policy rejects forbidden roles, mismatched or foreign resumes, model overrides, and ask rules")

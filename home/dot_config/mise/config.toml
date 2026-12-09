@@ -14,9 +14,9 @@ rust = "1.98.1"
 # neovim, herdr, and lua come from pacman, so none is pinned here.
 
 # CLIs pinned to an exact version. Bump deliberately, not with `omarchy update`.
-claude = "2.1.330"
-codex = "0.172.0"
-opencode = "2.4.3"
+claude = "2.1.332"
+codex = "0.174.0"
+opencode = "2.4.5"
 gh = "2.103.3"
 uv = "0.13.6"
 terraform = "1.14.3"
@@ -30,6 +30,7 @@ buf = "1.61.0"
 golangci-lint = "2.13.2"
 k6 = "2.2.0"
 stripe = "1.33.0"
+aws-cli = "2.40.4"
 
 # No aarch64 Arch package, so mise supplies them. shellcheck also runs in CI.
 shellcheck = "0.11.0"
@@ -38,7 +39,7 @@ shellcheck = "0.11.0"
 "npm:@sentry/wizard" = "9.1.0"
 
 # ACP bridge for codecompanion.nvim.
-"npm:@agentclientprotocol/claude-agent-acp" = "0.113.0"
+"npm:@agentclientprotocol/claude-agent-acp" = "0.115.0"
 
 [settings]
 # Honour .nvmrc in existing repos so per-project node pins keep working.

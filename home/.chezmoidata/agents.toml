@@ -18,7 +18,7 @@ delegates = []
 todowrite = false
 
 [roles.task-light]
-model = "gpt-6-luna"
+model = "gpt-6.1-terra"
 effort = "high"
 permissions = ":danger-full-access"
 reviewer = false
@@ -28,7 +28,7 @@ todowrite = false
 
 [roles.sonic]
 model = "gpt-6-luna"
-effort = "high"
+effort = "medium"
 permissions = ":danger-full-access"
 reviewer = false
 browser = false
@@ -36,8 +36,8 @@ delegates = []
 todowrite = false
 
 [roles.scout]
-model = "gpt-6-luna"
-effort = "high"
+model = "gpt-6.1-terra"
+effort = "medium"
 permissions = "project-read"
 reviewer = false
 browser = false
@@ -73,7 +73,7 @@ todowrite = false
 
 [roles.verifier]
 model = "gpt-6-luna"
-effort = "high"
+effort = "medium"
 permissions = "project-read"
 reviewer = true
 browser = false
@@ -81,7 +81,7 @@ delegates = []
 todowrite = false
 
 [roles.tester]
-model = "gpt-6-luna"
+model = "gpt-6.1-terra"
 effort = "high"
 permissions = "project-read"
 reviewer = false

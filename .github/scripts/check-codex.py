@@ -31,10 +31,10 @@ def verify_render(home):
         read_toml(path)
     config = read_toml(codex_home / "config.toml")
     policy = (home / ".config/ai/AGENTS.md").read_text()
-    autonomy = config["auto_review"]["extra_policy"]
+    autonomy = (ci_common.SOURCE / ".chezmoitemplates/autonomy-policy").read_text().strip()
     assert (codex_home / "AGENTS.md").read_text().startswith(policy)
     assert autonomy.startswith("## Autonomy\n") and autonomy in policy
-    assert "policy" not in config["auto_review"], "built-in reviewer policy must remain active"
+    assert "policy" not in config.get("auto_review", {}), "built-in reviewer policy must remain active"
     assert config["approval_policy"] == "on-request"
     assert config["approvals_reviewer"] == "auto_review"
     assert config["default_permissions"] == ":danger-full-access"
@@ -92,12 +92,16 @@ def verify_rpc(env, project):
         reader = threading.Thread(target=receive, daemon=True)
         reader.start()
 
+        def read_errors():
+            errors.seek(0)
+            return errors.read().strip()
+
         def request(identifier, method, params):
             server.stdin.write(json.dumps({"id": identifier, "method": method, "params": params}) + "\n")
             server.stdin.flush()
             while True:
                 message = messages.get(timeout=15)
-                assert message is not None, "app-server exited before replying"
+                assert message is not None, f"app-server exited before replying: {read_errors()}"
                 assert message.get("method") != "configWarning", message
                 if message.get("id") == identifier:
                     assert "error" not in message, message
@@ -126,8 +130,8 @@ def verify_rpc(env, project):
             server.stdin.close()
             server.stdout.close()
             reader.join(timeout=5)
-            errors.seek(0)
-            assert not errors.read().strip(), "app-server emitted configuration errors"
+        errors_text = read_errors()
+        assert not errors_text, f"app-server emitted configuration errors: {errors_text}"
     for profile in PROFILES:
         result = run(["codex", "--profile", profile, "mcp", "list", "--json"], env, project)
         servers = {item["name"]: item for item in json.loads(result.stdout)}

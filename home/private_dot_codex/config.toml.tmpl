@@ -11,9 +11,6 @@ default_permissions = ":danger-full-access"
 [agents]
 max_concurrent_threads_per_session = {{ .subagents.maxConcurrent }}
 
-[auto_review]
-extra_policy = {{ includeTemplate "autonomy-policy" . | toJson }}
-
 [tui]
 status_line = ["model-with-reasoning", "current-dir", "git-branch", "context-remaining"]
 notifications = true

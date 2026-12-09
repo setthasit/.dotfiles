@@ -100,8 +100,7 @@ def verify_agents(home, agents):
             assert decision(rules, "edit", "ordinary.txt") == "deny"
             assert decision(rules, "subagent", "task") == "deny"
             assert decision(rules, "subagent", "scout") == "allow"
-    small = tomllib.loads((home / ".codex/smol.config.toml").read_text())["model"]
-    assert agents["title"]["model"]["id"] == small, agents["title"]["model"]
+    assert agents["title"]["model"]["id"] == "gpt-6-luna", agents["title"]["model"]
     for name in ("title", "summary", "compaction"):
         assert decision(agents[name]["permissions"], "read", "ordinary.txt") == "deny", (name, "maintenance agent")
     print("PASS: shared policy, every role body and pin in agents.toml, restricted nested delegation, and five presets")

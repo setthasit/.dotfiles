@@ -29,8 +29,8 @@ Apply the shared rules above using the tools exposed in this session.
 - `experimental.subagent_depth` allows {{ .subagents.maxDepth }} layers below the main session. Among the managed roles, planner can spawn scouts and coordinator can spawn the execution skill's eleven leaf roles.
 - Planner loads `implementation-plan-creator`. Coordinator loads `implement-plan-execution`. Claude's `skills:` preload does not carry into OpenCode role files.
 - The managed subagent-guard plugin rejects a resume unless the session is the caller's child and already runs the named agent, and rejects any `model` argument. Each role runs on its configured model.
-- A foreground `subagent` call returns the report when the subagent's turn ends. Never resume the same session concurrently.
-- `background: true` returns at once and notifies the caller when the subagent finishes. Collect every report before verification, acceptance, or close-out.
+- `subagent` returns a session ID immediately. The report arrives later in a `<background-result kind="subagent">` message. `state="running"` means work is still in flight. Treat `error` or `cancelled` as a failed child.
+- In a batch, end the turn after dispatch if reports are pending. Collect every completed report before verification, acceptance, or close-out. Never resume the same session concurrently.
 - `plan` and `advisor` are read-only session presets. They can delegate only to `scout`, `reviewer`, and `security-reviewer`.
 - Scout, reviewers, verifier, tester, and uxui-design-review cannot use file-edit tools. OpenCode has no filesystem sandbox. Their shell commands must honor the same read-only bounds.
 - The three reviewers and verifier deny web and MCP tools. Their verification commands must remain local.
