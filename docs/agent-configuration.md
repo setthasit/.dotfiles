@@ -92,8 +92,8 @@ Edit the version in `args` under `[playwright]` in `agents.toml`. All three host
 | `verifier` | haiku, medium | gpt-6-luna, high | `project-read` | no MCP, no web |
 | `tester` | sonnet, high | gpt-6-luna, high | `project-read` | browser, 1h cache |
 | `uxui-design-review` | opus, high | gpt-6.1-sol, high | `project-read` | browser, 1h cache |
-| `planner` | opus, xhigh | gpt-6-astra, xhigh | `project-edit` | spawns `scout` |
-| `coordinator` | opus, high | gpt-6-astra, high | `project-edit` | spawns the eleven roles above it |
+| `planner` | opus, xhigh | gpt-6.1-sol, xhigh | `project-edit` | spawns `scout` |
+| `coordinator` | opus, high | gpt-6.1-sol, high | `project-edit` | spawns the eleven roles above it |
 
 "Full access" is Codex's `:danger-full-access`. "1h cache" is `experimental.cacheTtl: 1h` on Claude Code.
 Writers and the three reviewers preload the `clean-code` and `application-security` skills. `planner` preloads `implementation-plan-creator`. `coordinator` preloads `implement-plan-execution`. It reads the `clean-code` skill's `references/review-scoring.md` as the rubric and turns the judges' findings into a decision with `implement-plan-execution/references/scoring.md`.
@@ -205,6 +205,7 @@ Playwright runs headless with a throwaway profile (`--headless --isolated`) and 
 - 2026-11-12: `claude`, `codex`, `opencode`, `gh`, `uv`, and `claude-agent-acp` are pinned in mise here, and `miserc.toml` makes mise skip Omarchy's tool list. This replaces the 2026-11-11 choice to follow Omarchy. The owner wants an agent version to change only on a deliberate bump, and does not use the other agent CLIs that list offered. CI checks the config against the pins.
 
 ## Validation
+- 2026-12-09: Codex and OpenCode moved off GPT-6.2 after the Lily POC run repeatedly stopped with work still open. Sol pins moved to GPT-6.1 Sol. `plan` and `advisor` returned to GPT-6 Astra.
 
 `.github/workflows/ci.yml` checks this config on every push to `main` and every pull request. Its step names say what each check covers, and the README's CI section shows how to run them locally.
 CI does not cover real model access, MCP authentication, browser operation, terminal notifications, Claude Code's runtime permission decisions, or full-access Codex command execution. Check those on the machine.

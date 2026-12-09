@@ -108,7 +108,7 @@ delegates = []
 todowrite = false
 
 [roles.planner]
-model = "gpt-6-astra"
+model = "gpt-6.1-sol"
 effort = "xhigh"
 permissions = "project-edit"
 reviewer = false
@@ -117,7 +117,7 @@ delegates = ["scout"]
 todowrite = false
 
 [roles.coordinator]
-model = "gpt-6-astra"
+model = "gpt-6.1-sol"
 effort = "high"
 permissions = "project-edit"
 reviewer = false
