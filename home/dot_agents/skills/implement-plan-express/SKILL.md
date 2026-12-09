@@ -15,7 +15,7 @@ One session takes one feature from request to reviewed, committed code. This ses
 | Express | One feature, one branch, at most 10 leaf tasks, at most 8 open decisions, no data migration | Run this skill |
 | Too big | Several features or PRs, over 10 leaf tasks, a migration or backfill on shared data, a contract another service consumes | Stop. Recommend the full pipeline: `implementation-plan-requirement`, `implementation-plan-creator`, then `implement-plan-execution` or `implement-plan-lead` |
 
-The plan re-checks the size: over 10 leaves → stop and offer to split, with the first slice run express.
+Re-check size after planning or repair. Outside the Gate → report out of scope and recommend the full pipeline; never trim the request or start a smaller slice without the user's choice.
 
 **Cut, and never added back mid-run:** per-task review, per-batch verification, approach checks, blind tests, writer proof, cleanup queues, scoring arithmetic, planner and coordinator subagents, plan approval, parts and handoffs, task worktrees.
 
@@ -38,7 +38,7 @@ Deviation: reused `RetryPolicy` instead of a new helper
 ## Done - d0e1f2a
 ```
 
-**Resume** after an interruption or a context reset, from the checkboxes, `progress.md`, and `git log --oneline <Base>..HEAD`:
+**Resume** after an interruption or context reset: first read rulings, Change log, and persisted recovery counts under `references/autonomous-decisions.md`, then use checkboxes, `progress.md`, and `git log --oneline <Base>..HEAD`:
 
 | State | Action |
 |---|---|
@@ -47,15 +47,15 @@ Deviation: reused `RetryPolicy` instead of a new helper
 | A leaf with uncommitted changes and no `done` entry | Message its writer for its report. Writer gone → a fresh spawn of the same agent finishes the leaf on top of those changes. The report goes through Build step 3 |
 | Every leaf ticked, no `## Done` | Rerun Review as round N+1, N being the last `## Review round` in the ledger |
 
-## 1. Requirements: the only stop
+## 1. Requirements: clarify intent, then proceed
 
 1. `git status --short` prints nothing, and `git check-ignore -q .plans/<feature>` exits 0. Either fails → ask. Per-task commits stage by path, and a stray user edit would ride along
 2. Ground in the code. When you can name the files, read them. Otherwise send one `scout` for a brief of at most 25 lines: files and symbols, current behaviour, test style, gotchas. Never ask the user a fact the repo answers
 3. Record the test, lint, and build commands, and a related-test command if the project defines one, from `.agents/readiness.md`, manifests, or CI config. Never invent one. The readiness file's `Parallel tests:` command, when established, is the test command. Record its `Slow tests:` and `Order check:` flags and its `Suite baseline:`. Record its `Ports and data:` and `Machine alone:` lines as run rules. A missing command is named in step 7
-4. Work a user or operator touches → run the **Set the bar** steps of the `product-craft` skill. Work on the security surface → one Security scope question
-5. Ask in structured question calls, frontier questions only. Shape and order: `~/.agents/skills/implementation-plan-requirement/references/question-quality.md`. Ask what changes scope, observable behaviour, data or contract shape, compatibility, security, money, or anything a user perceives. For internals, assume the boring option and record it under `## Assumptions`. Step 4's questions share these calls. More than 8 open decisions, or an answer that opens new ones after the second call → the feature is too big, by the Gate
-6. Write `requirements.md` from `~/.agents/skills/implementation-plan-requirement/references/requirements-template.md`. Keep Goal, Non-goals, Requirements, Acceptance, Assumptions, Not yet specified, and an empty Change log. Add Quality bar and Security scope when step 4 fired, and Decisions when a real choice was made. Drop Glossary. Run the **Pre-approval lint** in that `question-quality.md`. Fix each flagged line, or make it a question
-7. Present the file path and at most 8 lines: goal, scenario count, non-goals, assumptions, commands, and any missing one. Ask for an explicit yes. A no → revise and ask again. A yes → run to **Done** without stopping again, apart from **Stop conditions**
+4. Work a user or operator touches → run **Set the bar** in the `product-craft` skill. On the security surface, establish Security scope from user intent and evidence; ask for missing intent
+5. Ask structured frontier questions using the shape and order in `~/.agents/skills/implementation-plan-requirement/references/question-quality.md`. Ask missing user intent, domain facts, or authorization, never guess them. Once the outcome and constraints are clear, this workflow delegates implementation and product details within that outcome and quality bar to the lead. For those decisions, late gaps, disagreements, or failures, use `references/autonomous-decisions.md`. More than 8 open decisions, or an answer opening new ones after the second call → the Gate
+6. Write `requirements.md` from `~/.agents/skills/implementation-plan-requirement/references/requirements-template.md`. Keep Goal, Non-goals, Requirements, Acceptance, Assumptions, Not yet specified, and Change log; add Quality bar, Security scope, and Decisions when applicable. Drop Glossary. Run **Pre-approval lint** in that `question-quality.md`: explicit user-named technologies remain constraints, and agent-decided details follow the decision reference, not guessed facts hidden in Assumptions. Fix gaps or ask
+7. When clear, present the path and at most 8 lines: goal, scenarios, non-goals, decisions, commands, and missing checks. Continue to Plan in the same turn, without a ceremonial yes. Wait for requirements approval only when the user explicitly requested it
 
 ## 2. Plan: shown, never gated
 
@@ -80,7 +80,7 @@ Deviation: reused `RetryPolicy` instead of a new helper
 
 ## 3. Build: parallel writers, no judges
 
-1. On the default branch → `git checkout -b <feat|fix|refactor>/<feature>`. Append `## Phase started - phase 1 - branch <branch>`, `Base: <git rev-parse HEAD>`, and `Run rules:` from Requirements step 3
+1. On the default branch → `git checkout -b <feat|fix|refactor>/<feature>`. Append `## Phase started - phase 1 - branch <branch>`, `Base: <git rev-parse HEAD>`, and `Run rules:` from Requirements step 3. Initialize recovery limits/counts under the decision reference
 2. Run `python3 ~/.agents/skills/implementation-plan-creator/scripts/plan_check.py status <plan dir> --rolling`, adding `--running <comma-separated IDs>` while any leaf is in flight. Spawn every leaf on its `batch:` line as a background spawn of its `Writer:` agent, with the WRITER prompt in `references/writer-prompts.md`, all in one message. Never spawn a leaf that is not on the line
 3. Act on each report as it arrives, while the others run:
 
@@ -88,8 +88,8 @@ Deviation: reused `RetryPolicy` instead of a new helper
    |---|---|
    | `COMPLETE`, every `Done when` line holds with a command and its output line, every changed file is in the leaf's `Files` | **Close it**: tick the leaf, and its parent once every leaf under it is ticked. `git add -A -- <every Files path the leaf created, changed, or deleted>`, then `git commit -m "[AI] <summary, max 50 chars>" -- <same paths>`. Append `## 1/<id> - done - <hash>`, plus a `Deviation:` line for each the report names. Then step 2 again |
    | A related test fails in a file another in-flight leaf owns | Not this leaf's failure. Close it. The final verification judges the whole tree |
-   | `INCOMPLETE`, or a `Done when` line with no proof | Message the same writer once with the gap. Still short → `task-light` or `sonic` goes to a fresh `task`, `uxui-designer` to a fresh `uxui-designer`. Short again, or a `task` leaf → a plan defect, by the next row |
-   | The plan is wrong: a missing file, an approach the code rules out | Edit the leaf and re-lint, then message the same writer the edited leaf. A new path an in-flight leaf owns → add a `Blocked by` edge and re-dispatch after that leaf closes. The fix changes `requirements.md` → stop |
+   | `INCOMPLETE`, or a `Done when` line with no proof | Recovery in `references/autonomous-decisions.md`; do not close without proof |
+   | The plan is wrong: a missing file, an approach the code rules out | Repair the plan under that reference, re-lint, then re-dispatch within ownership. Missing intent still requires clarification |
 
 4. Every leaf ticked and nothing in flight → Review
 
@@ -106,37 +106,36 @@ One parallel dispatch, prompts in `references/review-prompts.md`. When the run r
 | DESIGN | `uxui-design-review` | The diff changes a web UI or mobile screen |
 | CRAFT | `ship-reviewer`, effort `high` | `requirements.md` has a `Craft:` line and no TESTER runs |
 
-Wait for every judge. Append `## Review round <N> - <each judge's verdict> - <HEAD hash>`. Route each finding. Two judges reporting one root cause make one finding.
+Wait for every judge. Append `## Review round <N> - <each judge's actual verdict> - <HEAD hash>`. Route findings under `references/autonomous-decisions.md`; duplicate root causes share one recovery record.
 
 | Finding | Route |
 |---|---|
-| Blocker, material, or minor. A failed check. An unserved scenario | Fix round |
-| An unavailable required check | **Stop conditions**. A writer cannot fix the environment |
-| Nit, preference, pre-existing, release item | Final report |
-| Unverified, could not exercise, or an unmeasured `Craft:` line | Final report under **Not verified**, first |
+| Failed check, unserved scenario, blocking defect | Fix round |
+| Disagreement or potentially nonblocking tradeoff | Lead adjudication under the decision reference; preserve judge verdicts |
+| Unavailable required check | Authorized environment recovery under the decision reference, then rerun |
+| Optional human sensory gap | **Not verified**, first; a required gap blocks Done |
+| Nit, preference, pre-existing, release item | Final report, only if nonblocking under the decision reference |
 
-No fix-round finding → **Done**.
+No unresolved required check or blocking finding → **Done**.
 
-## 5. Fix rounds: at most two
+## 5. Fix rounds: progress-based recovery
 
-1. Attribute each finding by its location to the leaf whose `Files` hold it, and group them by leaf
-2. Message each leaf's writer the FIX prompt in `references/writer-prompts.md`. A writer that is gone → a fresh spawn of the same agent with the fresh-writer preamble. A finding no leaf owns, one that spans several leaves' files, or one whose writer says it needs a new file or a signature other code calls → one fresh `task` with the preamble, as group `review-<N>`. Groups with disjoint files go out in one parallel dispatch
-3. Close each fix report like a Build report: `git add -A -- <the paths the report names>` and commit those paths, then append `## 1/<id> - fix <N> - <hash>`
-4. Re-review in one parallel dispatch. Message each judge that had a finding the RE-REVIEW prompt in `references/review-prompts.md`, with `[pre-fix hash]` from the last `## Review round` line, and add a fresh VERIFY. TESTER and DESIGN re-walk only when the fix touched their surface. Append the round line and route by the table in step 4
-5. Blocker or material still open after the second fix round → **Stop conditions**. Only minors or nits still open → **Done**, with each one listed
+1. Attribute findings to owners and stable root causes. Reserve round and attempt counts before dispatch, following `references/autonomous-decisions.md`
+2. Send FIX from `references/writer-prompts.md` to each owner; replacement/redesign uses the recovery reference's suitable fresh writer and preamble. Unowned or cross-leaf findings, new files, or shared signatures → repair ownership first, then a suitable fresh writer as group `review-<N>`. Disjoint groups dispatch in parallel
+3. Check each fix report against its assigned paths and acceptance evidence before closing it like a Build report. Commit only those paths; append `## 1/<id> - fix <N> - <hash>`, evidence, and recovery outcome
+4. Re-evaluate Review applicability against the final diff. Re-review all affected required axes and prior findings; existing judges get RE-REVIEW from `references/review-prompts.md` with the last review hash, newly applicable judges get their initial prompts. Add fresh full VERIFY under the run rules; source-changing setup recovery also follows the decision reference's final VERIFY sequence. Append the round line and route by Review's table
+5. Still blocked → diagnose, redesign, or retry under the recovery reference within persisted budgets. Exhaustion → **BLOCKED**, not a request for routine implementation approval
 
 ## Done
 
-1. `git status --short` prints nothing. Append `## Done - <HEAD hash>`
-2. Report: **Not verified** first, then what the feature does now, scenarios with the tests that prove them, `git log --oneline <Base>..HEAD`, the last VERIFY counts and wall-clock against the suite baseline, each judge's verdict, deviations, open nits, pre-existing findings, and release items
-3. Draft a PR body by Step 4 of the SHIP REVIEW prompt in `~/.agents/skills/implement-plan-execution/references/ship.md`, from the REVIEW report and the ledger, into the session scratch directory. Show it and ask whether to push the branch and open the PR. On a yes, `git push -u origin <branch>`, then `gh pr create --body-file <draft>`, and delete the draft
+1. Every mandatory behavior holds and the last required verification passes on the final source state, covered by applicable independent reviews; stale pre-repair evidence cannot cover changed paths. No reachable introduced or exposed vulnerability, crash, or data loss remains. Accepted nonblocking findings follow the decision reference. `git status --short` prints nothing; append `## Done - <HEAD hash>`
+2. Report: **Not verified** first, behavior and scenario proofs, `git log --oneline <Base>..HEAD`, last VERIFY counts and wall-clock against baseline, actual judge verdicts, rulings, recovery counts, deviations, accepted tradeoffs, pre-existing findings, and release items
+3. Local completion is the default: no push/PR question or unsolicited draft. Only the user's explicit publishing authorization permits a non-default branch push or PR creation, within its exact scope; never infer merge, release, or deploy authorization
 
 ## Stop conditions
 
-Wait for every writer in flight to report. Then stop and ask, with the tree clean or a `[AI] wip checkpoint` commit, when:
+Wait for writers in flight; preserve their work and leave the tree clean or a `[AI] wip checkpoint` commit. Distinguish:
 
-- an answer would change `requirements.md`
-- an action is destructive or irreversible: a migration, a backfill, a deletion, a deploy
-- a writer still fails a leaf after the escalation in Build step 3
-- a blocker or material finding survives the second fix round
-- a required check cannot run in this environment
+- **ASK** for unresolved user intent/domain facts, changed user constraints, or missing authorization, including late discoveries. Continue independent authorized work while waiting; never guess an answer
+- **ASK** before destructive, external, paid, credential, or permission actions not already authorized; existing safety boundaries remain unchanged
+- **BLOCKED** for exhausted recovery budgets, irrecoverable required checks, or an out-of-Gate feature. Report evidence, unfinished acceptance, counts, and preserved state; do not ask the user to approve another implementation attempt

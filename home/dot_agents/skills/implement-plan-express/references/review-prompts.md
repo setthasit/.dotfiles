@@ -2,11 +2,14 @@
 
 Fill every bracket. `[Base]` is the `Base:` line in `progress.md`. Every judge sees the whole feature: the writers worked in parallel, so no task was ever judged alone. Never put your opinion of the code or the screen in a judge's prompt. Writers' words go in only as the deviations and fix replies these prompts name, as claims to check. Prompts with no output block use the role's own report format.
 
+Judges remain independent and read-only. Return actual verdicts even when the lead accepts a nonblocking tradeoff under `references/autonomous-decisions.md`; acceptance never requires relabeling a verdict. Flag every required criterion lacking proof; only optional human sensory gaps may remain unverified at Done.
+
 ## VERIFY
 
 ```
 From [repo root], run: [only the test, lint, and build commands recorded in the requirements step: the full suite, never a subset, with the slow-tests flag when recorded].
 Attribute each failing test to the path of its test file.
+Stay read-only: never install dependencies, start setup repairs, or edit the environment. An unavailable check reports its exact command, first error, and missing prerequisite for lead-routed recovery; do not waive or replace it.
 Report at most 15 lines plus one per failing test and one per slow test: PASS or FAIL with `N passed, M failed in m:ss` first, the wall-clock from the runner's summary line or `time`, then each command → pass, fail, or unavailable with its first error line, then the ten slowest tests with their times when the run printed them.
 ```
 
@@ -44,7 +47,7 @@ Diff: `git diff --stat [Base]...HEAD`, then the diff of every path on the securi
 Security scope, verbatim from requirements.md: [the `## Security scope` section, or "none written: every caller counts"]
 Security criteria: [every `Security:` Acceptance line, and every Mandatory line that asks for a security review, verbatim, or none]
 
-Trace each entry point this change adds or alters to its sink, through the callers that exist now. Judge each criterion with evidence. A route this change opens outside the Security scope is a release item: no level, no deduction. A control the code already had is never out of scope.
+Trace each entry point this change adds, alters, or exposes to its sink through current callers. Judge criteria with evidence. Reachable introduced or exposed vulnerabilities block regardless of Security scope; existing controls remain in scope. Only pre-existing, unexposed work outside required criteria can be a deferred release item.
 
 Add one line to your report: `Release items: [route, the stage that needs it closed, or none]`.
 ```

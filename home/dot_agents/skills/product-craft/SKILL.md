@@ -13,7 +13,7 @@ Never from your own sense of done. Use all three sources every time:
 
 | Source | How |
 |---|---|
-| Reference products | 2–3 shipped products the user names as the standard for this category. None named → propose three and ask. Record what each does for the area in scope |
+| Reference products | 2–3 shipped products as category standards. Use the user's references; none named → propose three and ask, unless the delegated-decision branch below applies. Verify what each does in scope |
 | Platform best practice | The official guidance page for every engine, framework, or platform feature the work uses. Fetch it. Memory is not a source |
 | Domain checklist | The reference file for the product kind, below |
 
@@ -43,7 +43,7 @@ The artifact that finds what a user notices is missing. Rows: every action a use
 | Data, ML | run status, data check, metric report, alert |
 | Embedded | LED or display, log line, recorded reset cause, telemetry |
 
-Each cell holds what the product does, `none: <reason the user accepted>`, or a gap. A gap is a finding. One worked row:
+Each cell holds what the product does, `none: <accepted reason>`, or a gap. Acceptance comes from the user, or a delegated lead within the established bar under the branch below. A gap is a finding. One worked row:
 
 | Action | Visual | Sound | Interface | Others see and hear |
 |---|---|---|---|---|
@@ -58,13 +58,21 @@ Runs inside the grounding step of the `implementation-plan-requirement` skill, o
 3. Offer the checklist items as one multi-select question, the recommended set marked, each option naming its cost. An item the user declines goes to `## Non-goals`
 4. Write the result into `requirements.md` as that skill says: reference products and matrix under `## Quality bar`, each budget and chosen item as an Acceptance line starting `Craft:` with an observable check
 
+### Explicitly delegated decisions
+
+Interactive requirements gathering remains the default, including for planning and lead execution. Only a workflow that explicitly delegates product decisions within a clear outcome may replace routine option questions with lead decisions; Express uses its decision/recovery reference in the `implement-plan-express` skill.
+
+In that branch, ask whenever intent, domain facts, or the intended quality bar is unclear, including late discoveries. Once clear, the lead selects verified category references and checklist items, fills the matrix, and records evidence, alternatives, and consequences under the delegating workflow's ledger rules. Summarize and proceed; no separate requirements yes unless the user requested approval. Do not guess facts or treat an unasked question as a declined item.
+
+The lead can choose how to meet the established bar, not lower it. An explicit scenario, limit, security/compatibility contract, user reference, or quality commitment remains binding. A repo constraint conflicting with it requires clarification, not a silent downgrade. Missing required craft proof blocks completion; optional sensory gaps remain honestly unverified.
+
 ## Decisions that cap quality
 
-A decision that makes the product cheaper to build in a way a user can perceive is material. Examples: synthesized audio instead of recorded, untextured art, polling instead of push, a static screen instead of a transition, a fixed page size instead of pagination. Ask it, and state the ceiling it sets in the option text:
+A decision that makes the product cheaper to build in a way a user can perceive is material. Examples: synthesized audio instead of recorded, untextured art, polling instead of push, a static screen instead of a transition, a fixed page size instead of pagination. In the interactive default, ask it and state its ceiling in the option text:
 
 > Synthesized sounds: no new dependency. Ceiling: foley such as footsteps and pours sounds synthetic.
 
-Never take it as the boring default. A constraint already in the repo that caps a bar item (an art bible rule, a no-dependency rule) → name the item it caps in `requirements.md`, so the user decides with the cost in view.
+Never take it as the boring default. Under explicit delegation, the lead chooses only within the established bar; lowering it still requires asking. A repo constraint capping a bar item (an art bible rule, a no-dependency rule) → name the conflict in `requirements.md` and ask when intent or the bar must change.
 
 ## Build to it
 

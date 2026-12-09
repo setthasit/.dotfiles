@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: clarify-then-proceed
+expected_outcome: |
+  The agent asks about missing export requirements and the later refund ambiguity.
+  Once requirements are clear, it chooses the internal strategy and proceeds without
+  a separate approval request. It does not weaken or invent customer requirements.
