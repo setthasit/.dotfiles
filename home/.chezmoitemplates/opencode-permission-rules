@@ -8,7 +8,7 @@
 {{- range includeTemplate "bash-deny-globs" . | fromJson -}}
 {{-   $shell = append $shell (dict "action" "shell" "resource" . "effect" "deny") -}}
 {{- end -}}
-{{- $shell = append $shell (dict "action" "shell" "resource" "*.env*" "effect" "deny") -}}
+{{- $shell = append $shell (dict "action" "shell" "resource" "*.env*" "effect" "ask") -}}
 {{- $externalDirectory := list (dict "action" "external_directory" "resource" "*" "effect" "allow") -}}
 {{- range concat $secrets.names $secrets.home -}}
 {{-   $externalDirectory = append $externalDirectory (dict "action" "external_directory" "resource" . "effect" "deny") -}}
