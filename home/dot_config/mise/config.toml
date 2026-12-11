@@ -41,6 +41,9 @@ shellcheck = "0.11.0"
 # ACP bridge for codecompanion.nvim.
 "npm:@agentclientprotocol/claude-agent-acp" = "0.115.0"
 
+[tool_alias]
+opencode = "npm:@opencode/cli"
+
 [settings]
 # Honour .nvmrc in existing repos so per-project node pins keep working.
 idiomatic_version_file_enable_tools = ["node"]
