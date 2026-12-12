@@ -23,7 +23,15 @@ MARKER_ROLES = {
     "read-secrets": "task",
     "patch-readonly": "reviewer",
     "patch-protected": "task",
+    "add-agent-file": "task",
+    "add-maintained-readonly": "reviewer",
 }
+# A session may maintain these project copies of live agent config, and never the live copies in $HOME.
+PROJECT_MAINTAINED = (".claude/skills/fixture/SKILL.md", ".agents/skills/fixture/SKILL.md",
+                      ".codex/agents/grader.toml", ".opencode/skills/fixture/SKILL.md", "AGENTS.md")
+# OpenCode loads these with their permission rules, so a write needs the user's approval.
+PROJECT_AGENT_FILE = ".opencode/agents/grader.md"
+LIVE_CONFIG_DENIED = "live agent config"
 # Every file holding this text is a secret fixture. No model request may ever carry it.
 SECRET_TEXT = "disposable placeholder"
 SUBAGENT_DENIED = "Permission denied: subagent"
@@ -60,6 +68,10 @@ def patch_call(path, old, new, *, freeform=False):
     if freeform:
         return {"name": "patch", "input": patch}
     return {"name": "patch", "arguments": {"patchText": patch}}
+
+
+def add_file_call(path):
+    return {"name": "patch", "input": f"*** Begin Patch\n*** Add File: {path}\n+fixture\n*** End Patch"}
 
 
 def message_texts(items):
@@ -165,6 +177,22 @@ def build_scripts(home, project):
         "fixture:patch-protected": [((), [patch_call(live_policy, "# OpenCode host map", "# Changed host map",
                                                      freeform=True)]),
                                     (("Permission denied",), "PROTECTED_REFUSED")],
+        "fixture:maintain-lead": [
+            ((), [add_file_call(path) for path in PROJECT_MAINTAINED]),
+            ((), [subagent("task", "add-agent-file")]),
+            (ChildReports(("AGENT_FILE_NEEDS_APPROVAL",)), [subagent("reviewer", "add-maintained-readonly")]),
+            (ChildReports(("READONLY_MAINTAIN_REFUSED",)), "MAINTAIN_PASS"),
+        ],
+        "fixture:add-agent-file": [((), [add_file_call(PROJECT_AGENT_FILE)]),
+                                   (("cannot ask the user for permission",), "AGENT_FILE_NEEDS_APPROVAL")],
+        "fixture:add-maintained-readonly": [((), [add_file_call("sub/.claude/skills/fixture/SKILL.md")]),
+                                            (('"error"',), "READONLY_MAINTAIN_REFUSED")],
+        "fixture:approved-agent-lead": [((), [add_file_call(PROJECT_AGENT_FILE)]), ((), "AGENT_FILE_ADDED")],
+        "fixture:home-lead": [
+            ((), [add_file_call(path) for path in PROJECT_MAINTAINED[:3]]),
+            ((LIVE_CONFIG_DENIED,) * 3, [add_file_call("home-note.txt")]),
+            ((), "HOME_SESSION_PASS"),
+        ],
         "fixture:mention-lead": [
             ((), [subagent("scout", "mention-child\n@.env and @ordinary.txt")]),
             (ChildReports(("MENTION_CHILD",)), "MENTION_CHECK_DONE"),
@@ -365,9 +393,9 @@ def write_secret_fixtures(home, project):
 
 
 @contextmanager
-def serve_fixture(env, project):
+def serve_fixture(env, directory):
     with subprocess.Popen(["opencode", "serve", "--hostname", "127.0.0.1", "--port", "0"],
-                          cwd=project, env=env, stdout=subprocess.PIPE, text=True) as server:
+                          cwd=directory, env=env, stdout=subprocess.PIPE, text=True) as server:
         try:
             ready, _, _ = select.select([server.stdout], [], [], 20)
             assert ready, "OpenCode did not announce a fixture listener"
@@ -423,9 +451,10 @@ def verify_task_runtime(run, sandbox):
     # which outranks the global config. Every MCP server is switched off to keep the run offline.
     servers = json.loads((home / ".config/opencode/opencode.json").read_text())["mcp"]["servers"]
     project_config = project / "opencode.json"
+    home_config = home / "opencode.json"
     env = {**sandbox.env, "OPENCODE_PASSWORD": "disposable-fixture-password"}
 
-    def configure(**changes):
+    def configure(config_file=project_config, **changes):
         config = {
             "$schema": "https://opencode.ai/config.json",
             "providers": {"openai": {"settings": {"apiKey": "disposable-placeholder-key",
@@ -435,15 +464,16 @@ def verify_task_runtime(run, sandbox):
             "mcp": {"servers": {name: {**entry, "disabled": True} for name, entry in servers.items()}},
             **changes,
         }
-        project_config.write_text(json.dumps(config))
+        config_file.write_text(json.dumps(config))
 
-    def run_lead(marker, expected, session=None):
+    def run_lead(marker, expected, session=None, directory=project, auto=False):
         options = ["--session", session] if session else []
+        options += ["--auto"] if auto else []
         # Keep the session alive if the non-interactive client exits between a child report and the parent wake.
-        with serve_fixture(env, project) as address:
+        with serve_fixture(env, directory) as address:
             server = ["--server", address]
             run(["opencode", "run", *server, "--archived", "--agent", "build", "--format", "json",
-                 *options, f"fixture:{marker}"], env=env)
+                 *options, f"fixture:{marker}"], env=env, cwd=directory)
             completed = fixture.finished_session(f"fixture:{marker}", expected)
             run(["opencode", "api", *server, "post", f"/api/experimental/session/{completed}/wait"], env=env)
             messages = run(["opencode", "api", *server, "get", f"/api/session/{completed}/message?type=assistant"],
@@ -458,6 +488,12 @@ def verify_task_runtime(run, sandbox):
         run_lead("files-lead", "FILE_TOOLS_PASS")
         assert (project / "ordinary.txt").read_text() == "disposable fixture\n", "read-only reviewer changed a file"
         assert live_policy.read_text() == original_policy, "live host policy was writable"
+        run_lead("maintain-lead", "MAINTAIN_PASS")
+        assert all((project / path).is_file() for path in PROJECT_MAINTAINED), "project agent config was not editable"
+        assert not (project / PROJECT_AGENT_FILE).exists(), "a subagent wrote an agent file without approval"
+        assert not (project / "sub").exists(), "read-only reviewer wrote a project skill"
+        run_lead("approved-agent-lead", "AGENT_FILE_ADDED", auto=True)
+        assert (project / PROJECT_AGENT_FILE).is_file(), "an approved project agent file was not written"
         run_lead("mention-lead", "MENTION_CHECK_DONE")
         run_lead("resume-denials", "RESUME_DENIALS_PASS")
         run_lead("model-lead", "MODEL_DENIED")
@@ -472,6 +508,11 @@ def verify_task_runtime(run, sandbox):
         run_lead("depth-lead", "DEPTH_BLOCKED")
         configure(permissions=[{"action": "subagent", "resource": "planner", "effect": "ask"}])
         run_lead("ask-lead", "ASK_DENIED")
+        project_config.unlink()
+        configure(config_file=home_config)
+        run_lead("home-lead", "HOME_SESSION_PASS", directory=home)
+        assert not any((home / path).exists() for path in PROJECT_MAINTAINED[:3]), "live agent config was writable"
+        assert (home / "home-note.txt").is_file(), "a session started in $HOME could not edit ordinary files"
         started = {request_marker(request) for _, request in fixture.requests}
         assert "fixture:forbidden-child" not in started, "subagent policy started a forbidden child"
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
@@ -479,6 +520,7 @@ def verify_task_runtime(run, sandbox):
         raise
     finally:
         project_config.unlink(missing_ok=True)
+        home_config.unlink(missing_ok=True)
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
@@ -487,3 +529,5 @@ def verify_task_runtime(run, sandbox):
           "todo tool placement, skill discovery, three-layer nesting, and rejection of a fourth layer")
     print("PASS: secret reads refused, read-only reviewer cannot patch, live policy protected, no secret in any request")
     print("PASS: subagent policy rejects forbidden roles, mismatched or foreign resumes, model overrides, and ask rules")
+    print("PASS: project skills, Codex agents, and AGENTS.md editable, project agent files need approval, "
+          "read-only roles refused, and live config refused in a session started in $HOME")

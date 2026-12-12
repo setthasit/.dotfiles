@@ -39,6 +39,8 @@
 .config/opencode/plugins/*
 !.config/opencode/plugins/subagent-guard
 !.config/opencode/plugins/subagent-guard/**
+!.config/opencode/plugins/home-config-guard
+!.config/opencode/plugins/home-config-guard/**
 .local/share/opencode
 .local/state/opencode
 .cache/opencode

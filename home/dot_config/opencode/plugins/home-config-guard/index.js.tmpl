@@ -1,0 +1,46 @@
+// OpenCode matches an edit inside the session directory by its relative path, so in a session started in
+// $HOME, live config looks like a project's own `.claude/skills`. This denies an edit by its absolute path.
+import path from "node:path"
+
+const HOME = {{ .chezmoi.homeDir | toJson }}
+const PROTECTED_FILES = {{ .protectedConfig.files | toJson }}
+const PROTECTED_DIRS = {{ .protectedConfig.dirs | toJson }}
+
+const escapeRegExp = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+const fileMatchers = PROTECTED_FILES.map(
+  (file) => new RegExp(`^${path.join(HOME, file).split("*").map(escapeRegExp).join("[^/]*")}$`),
+)
+const dirRoots = PROTECTED_DIRS.map((dir) => path.join(HOME, dir))
+
+function isLiveConfig(absolute) {
+  return (
+    fileMatchers.some((matcher) => matcher.test(absolute)) ||
+    dirRoots.some((root) => absolute === root || absolute.startsWith(root + path.sep))
+  )
+}
+
+async function sessionDirectory(ctx, sessionID) {
+  const session = await ctx.session.get({ sessionID })
+  return path.resolve(session.location.directory, session.subpath ?? ".")
+}
+
+export default {
+  id: "dotfiles.home-config-guard",
+  async setup(ctx) {
+    await ctx.permission.hook("evaluate", async (event) => {
+      if (event.action !== "edit" || event.effect === "deny") return
+      let directory
+      try {
+        directory = await sessionDirectory(ctx, event.sessionID)
+      } catch {
+        event.effect = "deny"
+        event.message = "Edit denied: the session directory could not be resolved to check for live agent config."
+        return
+      }
+      if (event.resources.some((resource) => isLiveConfig(path.resolve(directory, resource)))) {
+        event.effect = "deny"
+        event.message = "Edit denied: live agent config. Edit the dotfiles source instead."
+      }
+    })
+  },
+}

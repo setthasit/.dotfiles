@@ -5,3 +5,5 @@ files = [".claude/settings*.json", ".claude/CLAUDE.md", ".claude/statusline.sh",
          ".config/ai/writer-checks.allow"]
 dirs = [".claude/agents", ".claude/hooks", ".claude/mods", ".claude/skills", ".codex", ".config/opencode", ".agents/skills",
         ".agents/hooks"]
+# Project copies of these live dirs stay editable, so a project can maintain its own agents and skills.
+projectEditableDirs = [".claude/agents", ".claude/skills", ".agents/skills", ".codex/agents"]

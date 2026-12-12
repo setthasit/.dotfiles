@@ -114,6 +114,14 @@ def protected_edit_failures(deny):
     return [f"Claude Code lacks edit deny {rule}" for rule in expected if rule not in deny]
 
 
+def project_scope_failures(deny):
+    failures = [f"Claude Code edit deny {rule} is not anchored to the home directory"
+                for rule in deny if rule.startswith("Edit(") and not rule.startswith("Edit(~/")]
+    if "Agent(grader)" in deny:
+        failures.append("Claude Code denies the project grader role")
+    return failures
+
+
 def main():
     home = Path(sys.argv[1])
     settings = json.loads((home / ".claude/settings.json").read_text())
@@ -124,6 +132,7 @@ def main():
     agent_roles.load()
     reviewers = sorted(agent_roles.PINNED_REVIEWERS)
     failures = (exact_id_effort_keys(settings) + secret_read_failures(deny) + protected_edit_failures(deny)
+                + project_scope_failures(deny)
                 + review_role_failures(home, reviewers) + security_skill_failures(home)
                 + policy_size_failures(home))
     if failures:
@@ -131,6 +140,7 @@ def main():
     print("PASS: Claude Code keys every per-model effort setting by family alias where one exists")
     print("PASS: Claude Code read denies match the shared secret-path list, rule for rule and in order")
     print("PASS: Claude Code denies edits to every path in the shared protected-config list")
+    print("PASS: Claude Code edit denies are anchored to the home directory, and the project grader role is not denied")
     print(f"PASS: Claude Code review agents {', '.join(reviewers)} exist under their own names "
           "and have no Edit, Write, NotebookEdit, Agent, or MCP tool")
     print(f"PASS: Claude Code preloads skill {SECURITY_SKILL} on {', '.join(SECURITY_SKILL_AGENTS)} "

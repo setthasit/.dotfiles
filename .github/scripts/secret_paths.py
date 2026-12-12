@@ -21,6 +21,7 @@ REQUIRED_PROTECTED = {
     "dirs": {".claude/agents", ".claude/hooks", ".claude/mods", ".claude/skills", ".codex", ".config/opencode",
              ".agents/skills", ".agents/hooks"},
 }
+PINNED_PROJECT_EDITABLE = {".claude/agents", ".claude/skills", ".agents/skills", ".codex/agents"}
 
 
 def load():
@@ -38,6 +39,9 @@ def load_protected_config():
     for key, required in REQUIRED_PROTECTED.items():
         missing = required - set(protected[key])
         assert not missing, f"{PROTECTED_CONFIG_FILE.name} [protectedConfig].{key} lost {sorted(missing)}"
+    editable = set(protected["projectEditableDirs"])
+    assert editable == PINNED_PROJECT_EDITABLE, (
+        f"{PROTECTED_CONFIG_FILE.name} [protectedConfig].projectEditableDirs {sorted(editable)} differ from the CI pin")
     return protected
 
 

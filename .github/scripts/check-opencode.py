@@ -13,11 +13,22 @@ import agent_roles
 import ci_common
 from command_tiers import CASES
 import secret_paths
-from opencode_task_fixture import verify_task_runtime
+from opencode_task_fixture import PROJECT_AGENT_FILE, PROJECT_MAINTAINED, verify_task_runtime
 
 ROLES = agent_roles.load()
 PRESETS = (("default", "build"), ("smol", "smol"), ("slow", "slow"), ("plan", "plan"), ("advisor", "advisor"))
-GUARD_PLUGIN = Path(".config/opencode/plugins/subagent-guard/index.js")
+GUARD_PLUGINS = (Path(".config/opencode/plugins/subagent-guard/index.js"),
+                 Path(".config/opencode/plugins/home-config-guard/index.js"))
+READ_ONLY_PRESETS = {"plan", "advisor"}
+MAINTENANCE_AGENTS = {"build", "smol", "slow"} | {name for name, permissions in agent_roles.PINNED_PERMISSIONS.items()
+                                                  if permissions != "project-read"}
+AGENT_FILE_RULES = {f"{prefix}{root}/{directory}/*" for prefix in ("", "*/") for root in (".opencode", ".claude", ".agents")
+                    for directory in ("agent", "agents", "mode", "modes")}
+PROJECT_AGENT_FILES = (PROJECT_AGENT_FILE, ".claude/agents/grader.md", ".agents/agents/grader.md", "sub/.opencode/agent/x.md")
+PROJECT_MAINTAINED_ANYWHERE = (*PROJECT_MAINTAINED, "sub/.claude/skills/fixture/SKILL.md", "../.agents/skills/x/SKILL.md",
+                               "/work/other/.codex/agents/grader.toml")
+PROJECT_CONFIG_DENIED = ("opencode.json", "sub/opencode.jsonc", ".opencode/opencode.json", ".opencode/plugins/x.js",
+                         ".claude/opencode.json", ".claude/settings.json", ".claude/hooks/x.sh", ".agents/hooks/x.sh")
 
 
 def run_command(command, env, cwd):
@@ -70,7 +81,7 @@ def verify_agents(home, agents):
         assert decision(rules, "grep", "fixture") == "allow"
         assert decision(rules, "external_directory", "/tmp/disposable/*") == "allow"
         delegates = agent_roles.PINNED_DELEGATES.get(name, set())
-        for target in (*ROLES, "build", "plan", "advisor", "general", "explore", "unknown"):
+        for target in (*ROLES, "build", "plan", "advisor", "general", "explore", "unknown", "grader"):
             expected = "allow" if target in delegates else "deny"
             assert decision(rules, "subagent", target) == expected, (name, target, expected)
         todo = "allow" if name in agent_roles.PINNED_TODOWRITE_ROLES else "deny"
@@ -96,6 +107,7 @@ def verify_agents(home, agents):
         assert decision(rules, "Expo_write", "*") == ("deny" if name in {"plan", "advisor"} else "allow")
         assert decision(rules, "subagent", "general") == "deny"
         assert decision(rules, "subagent", "build") == "deny"
+        assert decision(rules, "subagent", "grader") == ("deny" if name in READ_ONLY_PRESETS else "allow"), name
         if name in {"plan", "advisor"}:
             assert decision(rules, "edit", "ordinary.txt") == "deny"
             assert decision(rules, "subagent", "task") == "deny"
@@ -125,7 +137,20 @@ def verify_secret_rules(sandbox, agents):
         for target in protected:
             assert decision(agent["permissions"], "edit", str(home / target)) == "deny", ("opencode", name, target)
         assert decision(agent["permissions"], "edit", "../home/.config/opencode/AGENTS.md") == "deny"
+        for directory in secret_paths.load_protected_config()["projectEditableDirs"]:
+            assert decision(agent["permissions"], "edit", str(home / directory / "x")) == "deny", (name, directory)
+        maintains = name in MAINTENANCE_AGENTS
+        for target in PROJECT_MAINTAINED_ANYWHERE:
+            expected = "allow" if maintains else "deny"
+            assert decision(agent["permissions"], "edit", target) == expected, ("opencode", name, target, expected)
+        for target in PROJECT_AGENT_FILES:
+            expected = "ask" if maintains else "deny"
+            assert decision(agent["permissions"], "edit", target) == expected, ("opencode", name, target, expected)
+        for target in PROJECT_CONFIG_DENIED:
+            assert decision(agent["permissions"], "edit", target) == "deny", ("opencode", name, target)
     print("PASS: secret file denies, readable env templates, and protected live configuration on every agent")
+    print("PASS: project skills, Codex agents, and AGENTS.md editable, project agent files ask, project OpenCode "
+          "config denied, and read-only agents refused")
 
 
 def verify_config(home):
@@ -134,7 +159,9 @@ def verify_config(home):
     assert config["experimental"]["subagent_depth"] == 3
     assert config["experimental"]["todo"] is True
     assert config["permissions"][0] == {"action": "*", "resource": "*", "effect": "allow"}
-    assert all(rule["effect"] != "ask" for rule in config["permissions"]), "a global rule asks"
+    asks = [rule for rule in config["permissions"] if rule["effect"] == "ask"]
+    unexpected = [rule for rule in asks if rule["action"] != "edit" or rule["resource"] not in AGENT_FILE_RULES]
+    assert not unexpected, ("a global rule asks outside project agent files", unexpected)
     claude_deny = json.loads((home / ".claude/settings.json").read_text())["permissions"]["deny"]
     claude_bash = [rule[len("Bash("):-1] for rule in claude_deny if rule.startswith("Bash(")]
     missing = [glob for glob in claude_bash if decision(config["permissions"], "shell", glob) != "deny"]
@@ -150,7 +177,8 @@ def verify_config(home):
     assert servers["playwright"]["command"] == [browser["command"], *browser["args"]]
     cli = json.loads((home / ".config/opencode/cli.json").read_text())
     assert cli["attention"] == {"notifications": True, "sound": False}
-    assert (home / GUARD_PLUGIN).is_file(), "subagent guard plugin is not installed"
+    for plugin in GUARD_PLUGINS:
+        assert (home / plugin).is_file(), f"{plugin.parent.name} plugin is not installed"
 
 
 def main():

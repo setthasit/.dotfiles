@@ -14,17 +14,32 @@
 {{- $permissions := list (dict "action" "*" "resource" "*" "effect" "allow") -}}
 {{- $permissions = concat $permissions $rules.read -}}
 {{- $permissions = append $permissions (dict "action" "edit" "resource" "*" "effect" "allow") -}}
-{{- range list ".opencode/*" "opencode.json" "opencode.jsonc" -}}
-{{-   $permissions = append $permissions (dict "action" "edit" "resource" . "effect" "deny") -}}
-{{- end -}}
+{{- /* An edit inside the session directory matches by its relative path, anything else by its absolute path. */ -}}
 {{- $protected := .protectedConfig.files -}}
 {{- range .protectedConfig.dirs -}}
 {{-   $protected = append $protected (printf "%s/*" .) -}}
 {{- end -}}
-{{- range $protected -}}
-{{-   range list . (printf "*/%s" .) (printf "%s/%s" $.chezmoi.homeDir .) -}}
-{{-     $permissions = append $permissions (dict "action" "edit" "resource" . "effect" "deny") -}}
+{{- $projectRules := list -}}
+{{- range concat (list ".opencode/*" "opencode.json" "opencode.jsonc") $protected -}}
+{{-   $projectRules = append $projectRules (list . "deny") -}}
+{{- end -}}
+{{- range append .protectedConfig.projectEditableDirs ".opencode/skills" -}}
+{{-   $projectRules = append $projectRules (list (printf "%s/*" .) "allow") -}}
+{{- end -}}
+{{- /* OpenCode loads these project agent files, permission rules included, so each write needs the user's approval. */ -}}
+{{- range $root := list ".opencode" ".claude" ".agents" -}}
+{{-   range list "agent" "agents" "mode" "modes" -}}
+{{-     $projectRules = append $projectRules (list (printf "%s/%s/*" $root .) "ask") -}}
 {{-   end -}}
+{{- end -}}
+{{- range $projectRules -}}
+{{-   $rule := . -}}
+{{-   range list (index $rule 0) (printf "*/%s" (index $rule 0)) -}}
+{{-     $permissions = append $permissions (dict "action" "edit" "resource" . "effect" (index $rule 1)) -}}
+{{-   end -}}
+{{- end -}}
+{{- range $protected -}}
+{{-   $permissions = append $permissions (dict "action" "edit" "resource" (printf "%s/%s" $.chezmoi.homeDir .) "effect" "deny") -}}
 {{- end -}}
 {{- range concat $secrets.names $secrets.home -}}
 {{-   $permissions = append $permissions (dict "action" "edit" "resource" . "effect" "deny") -}}
@@ -34,6 +49,7 @@
 {{- range $name, $_ := .roles -}}
 {{-   $permissions = append $permissions (dict "action" "subagent" "resource" $name "effect" "allow") -}}
 {{- end -}}
+{{- $permissions = append $permissions (dict "action" "subagent" "resource" "grader" "effect" "allow") -}}
 {{- $permissions = append $permissions (dict "action" "playwright_*" "resource" "*" "effect" "deny") -}}
 {{- $readOnlyPreset := list (dict "action" "edit" "resource" "*" "effect" "deny") (dict "action" "subagent" "resource" "*" "effect" "deny") -}}
 {{- range list "scout" "reviewer" "security-reviewer" -}}

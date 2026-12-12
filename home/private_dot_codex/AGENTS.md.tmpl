@@ -22,10 +22,10 @@ Apply the shared rules above using the tools exposed in this session.
 | an agent definition, its model and effort, the project's MCP config | Codex `config.toml`, `agents/*.toml`, `mcp_servers`, and `<name>.config.toml` profiles |
 | live agent config | `~/.codex/config.toml`, `~/.codex/*.config.toml`, `~/.codex/agents/`, `~/.codex/rules/`, and `~/.codex/AGENTS.md` |
 
-- Never delegate to the built-in `default`, `worker`, or `explorer` roles.
+- Never delegate to the built-in `default`, `worker`, or `explorer` roles. A project's own `grader` in `.codex/agents/grader.toml` is an allowed target.
 - Only `planner` and `coordinator` can delegate further. Planner delegates read-only investigation to `scout`. Coordinator dispatches the leaf roles in the `implement-plan-execution` skill, never another planner or coordinator.
 - Planner loads `implementation-plan-creator` before planning. Coordinator loads `implement-plan-execution` before coordinating. Claude's `skills:` preload is not carried into Codex role files.
 - The session has {{ .subagents.maxConcurrent }} slots for spawned threads, shared across every layer. The main thread does not take a slot. Count active planners and coordinators. If a plan batch exceeds capacity, send it in smaller waves and collect every required report before verification, acceptance, or close-out.
 - Role instruction bodies come from Claude's agent files. Tool names in those bodies use this map.
 - Reviewers never call MCP tools or the network.
-- The default session and writer roles run without a command sandbox. Planner and coordinator select `project-edit`. Read-only roles retain the `project-read` permission profile. Tester and uxui-design-review may write scratch evidence and operate local software, but never edit project files.
+- The default session and writer roles run without a command sandbox. Planner and coordinator select `project-edit`, which keeps each workspace's `.git`, `.agents`, and `.codex` read-only, so project agent and skill files go to a writer role. Read-only roles retain the `project-read` permission profile. Tester and uxui-design-review may write scratch evidence and operate local software, but never edit project files.

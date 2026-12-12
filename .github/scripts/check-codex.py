@@ -163,10 +163,21 @@ def verify_sandbox(env, project):
     run([*command, "project-edit", "/usr/bin/touch", writable], env, project)
     denied = run([*command, "project-read", "/usr/bin/touch", str(project / "reader.txt")], env, project, check=False)
     assert denied.returncode != 0, "read-only role could write project files"
+    for path in [".claude/skills/fixture/SKILL.md", "AGENTS.md"]:
+        (project / path).parent.mkdir(parents=True, exist_ok=True)
+        run([*command, "project-edit", "/usr/bin/touch", str(project / path)], env, project)
+    for path in [".codex/agents/grader.toml", ".agents/skills/fixture/SKILL.md"]:
+        target = project / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        denied = run([*command, "project-edit", "/usr/bin/touch", str(target)], env, project, check=False)
+        assert denied.returncode != 0, f"project-edit lost the :workspace metadata protection: {path}"
+        run([*command, ":danger-full-access", "/usr/bin/touch", str(target)], env, project)
     for path in ["config.toml", "rules/managed.rules", "agents/task.toml", "AGENTS.md", "slow.config.toml"]:
         denied = run([*command, "project-edit", "/usr/bin/touch", str(Path(env["CODEX_HOME"]) / path)], env, project, check=False)
         assert denied.returncode != 0, f"live safety config was writable: {path}"
     print("PASS: optional sandbox secret denies, project writes, read-only roles, temp writes, and protected config")
+    print("PASS: project skills and AGENTS.md writable under project-edit, project .codex and .agents writable only "
+          "with full access")
     print("FULL ACCESS: default session and writer roles have no filesystem or network sandbox")
 
 
