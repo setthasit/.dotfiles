@@ -1,12 +1,33 @@
-# Per-role facts the Codex and OpenCode agent files render from. Each role's description,
-# skills, and instructions live in its Claude Code agent file, dot_claude/agents/<role>.md.tmpl.
+# Per-role facts the Codex and OpenCode agent files render from. model and effort are Codex only: OpenCode
+# takes them from the Claude Code agent file. Each role's description, skills, and instructions live in its Claude Code agent file, dot_claude/agents/<role>.md.tmpl.
 # reviewer = no web search and no MCP servers. browser = runs the [playwright] server below.
 # delegates = roles it may spawn. todowrite = may use OpenCode's todo list.
+# opencodePresets = OpenCode's five session agents. They follow Claude Code's session tiers.
 # CI pins every role's permissions and delegates in .github/scripts/agent_roles.py.
 
 [playwright]
 command = "npx"
 args = ["-y", "@playwright/mcp@0.0.82", "--headless", "--isolated", "--output-dir", "/tmp/agent/playwright"]
+
+[opencodePresets.default]
+model = "opus"
+effort = "high"
+
+[opencodePresets.smol]
+model = "sonnet"
+effort = "medium"
+
+[opencodePresets.slow]
+model = "opus"
+effort = "xhigh"
+
+[opencodePresets.plan]
+model = "fable"
+effort = "xhigh"
+
+[opencodePresets.advisor]
+model = "fable"
+effort = "xhigh"
 
 [roles.task]
 model = "gpt-6.1-sol"

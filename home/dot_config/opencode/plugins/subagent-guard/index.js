@@ -3,7 +3,7 @@
 // - Resuming a child under another agent name switches that session to the named
 //   agent, so a planner's session could continue with coordinator permissions.
 //   A resume must name the agent the session already runs.
-// - The `model` argument would run a role on a model other than its pin in agents.toml.
+// - The `model` argument would run a role on a model other than the one in its Claude Code agent file.
 export default {
   id: "dotfiles.subagent-guard",
   async setup(ctx) {

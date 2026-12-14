@@ -1,16 +1,7 @@
 {{- /* OpenCode 2 native config. Rules are ordered and the last match wins; agent rules append after these. */ -}}
 {{- $secrets := includeTemplate "opencode-secret-paths" . | fromJson -}}
 {{- $rules := includeTemplate "opencode-permission-rules" . | fromJson -}}
-{{- $default := include "private_dot_codex/default.config.toml" | fromToml -}}
-{{- $presets := list "default" "smol" "slow" "plan" "advisor" -}}
-{{- $summaryModels := list -}}
-{{- range $name := $presets -}}
-{{-   $profile := include (printf "private_dot_codex/%s.config.toml" $name) | fromToml -}}
-{{-   $summaryModels = append $summaryModels $profile.model -}}
-{{- end -}}
-{{- range .roles -}}
-{{-   $summaryModels = append $summaryModels .model -}}
-{{- end -}}
+{{- $presets := .opencodePresets -}}
 {{- $permissions := list (dict "action" "*" "resource" "*" "effect" "allow") -}}
 {{- $permissions = concat $permissions $rules.read -}}
 {{- $permissions = append $permissions (dict "action" "edit" "resource" "*" "effect" "allow") -}}
@@ -61,39 +52,26 @@
 {{- $denyAll := list (dict "action" "*" "resource" "*" "effect" "deny") -}}
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": {{ printf "openai/%s" $default.model | toJson }},
+  "model": {{ printf "claude-agent/%s" $presets.default.model | toJson }},
   "default_agent": "build",
   "update": "disable",
   "share": "disabled",
   "snapshots": true,
   "skills": [{{ printf "%s/.agents/skills" .chezmoi.homeDir | toJson }}],
-  "providers": {
-    "openai": {
-      "models": {
-{{- range $index, $model := uniq $summaryModels }}
-{{- if $index }},{{ end }}
-        {{ $model | toJson }}: {
-          "settings": {"reasoningSummary": "auto"}
-        }
-{{- end }}
-      }
-    }
-  },
   "agents": {
     "general": {"disabled": true},
     "explore": {"disabled": true},
-{{- range $name := $presets }}
-{{- $profile := include (printf "private_dot_codex/%s.config.toml" $name) | fromToml }}
+{{- range $name, $profile := $presets }}
     {{ ternary "build" $name (eq $name "default") | toJson }}: {
       "description": {{ printf "%s session model preset" $name | toJson }},
       "mode": "primary",
-      "model": {{ printf "openai/%s#%s" $profile.model $profile.model_reasoning_effort | toJson }}
+      "model": {{ printf "claude-agent/%s#%s" $profile.model $profile.effort | toJson }}
 {{- if has $name (list "plan" "advisor") }},
       "permissions": {{ $readOnlyPreset | toJson }}
 {{- end }}
     },
 {{- end }}
-    "title": {"model": "openai/gpt-6-luna", "permissions": {{ $denyAll | toJson }}},
+    "title": {"model": "claude-agent/haiku", "permissions": {{ $denyAll | toJson }}},
     "summary": {"permissions": {{ $denyAll | toJson }}},
     "compaction": {"permissions": {{ $denyAll | toJson }}}
   },

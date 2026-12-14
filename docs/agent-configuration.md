@@ -63,8 +63,10 @@ The three reviewer roles and `verifier` get no MCP access on any host. On Codex,
 
 - Claude Code role: `model` and `effort` in its agent file. Use the aliases `opus`, `sonnet`, and `haiku`, so a new release needs no edit. Fable has no alias and keeps its exact ID, `claude-fable-5-2`.
 - Claude Code session: `model` and `modelSettings` in `home/dot_claude/settings.json.tmpl`. Key an effort by alias. CI fails on an exact ID for opus, sonnet, or haiku.
-- Codex or OpenCode role: `model` and `effort` in `agents.toml`. OpenCode renders them as `openai/<model>#<effort>`.
-- Codex profile or OpenCode preset: `home/private_dot_codex/<name>.config.toml`. OpenCode builds its five presets from these files and pins its `title` agent to Luna in `home/dot_config/opencode/opencode.json.tmpl`.
+- Codex role: `model` and `effort` in `agents.toml`.
+- OpenCode role: the Claude Code role's agent file. OpenCode renders its `model` and `effort` as `claude-agent/<model>#<effort>`, so one edit moves both hosts.
+- Codex profile: `home/private_dot_codex/<name>.config.toml`.
+- OpenCode preset: `[opencodePresets.<name>]` in `agents.toml`. They follow Claude Code's session tiers. The `title` agent runs `claude-agent/haiku` in `home/dot_config/opencode/opencode.json.tmpl`.
 - Add a line to [Decisions](#decisions) with the reason.
 
 **Bump the Playwright pin**
@@ -79,7 +81,7 @@ Edit the version in `args` under `[playwright]` in `agents.toml`. All three host
 
 ## Roles and models
 
-| Role | Claude Code | Codex and OpenCode | Codex permissions | Notes |
+| Role | Claude Code and OpenCode | Codex | Codex permissions | Notes |
 |---|---|---|---|---|
 | `task` | opus, high | gpt-6.1-sol, high | full access | 1h cache |
 | `task-light` | sonnet, high | gpt-6.1-terra, high | full access | 1h cache |
@@ -98,12 +100,12 @@ Edit the version in `args` under `[playwright]` in `agents.toml`. All three host
 "Full access" is Codex's `:danger-full-access`. "1h cache" is `experimental.cacheTtl: 1h` on Claude Code.
 Writers and the three reviewers preload the `clean-code` and `application-security` skills. `planner` preloads `implementation-plan-creator`. `coordinator` preloads `implement-plan-execution`. It reads the `clean-code` skill's `references/review-scoring.md` as the rubric and turns the judges' findings into a decision with `implement-plan-execution/references/scoring.md`.
 
-| Session | Claude Code | Codex (`codex --profile <name>`) and OpenCode (`opencode --agent <name>`) |
-|---|---|---|
-| Default | opus, high | `default` (OpenCode `build`): gpt-6.1-sol, high |
-| Light | `/model sonnet`, saved at medium | `smol`: gpt-6.1-terra, medium |
-| Hard | `/effort xhigh` for the session | `slow`: gpt-6.1-sol, xhigh |
-| Advisor or planning | Off by default. `claude --advisor fable` turns it on for one session. `/model fable` is saved at xhigh | `plan` and `advisor`: gpt-6-astra, xhigh |
+| Session | Claude Code | OpenCode (`opencode --agent <name>`) | Codex (`codex --profile <name>`) |
+|---|---|---|---|
+| Default | opus, high | `build`: opus, high | `default`: gpt-6.1-sol, high |
+| Light | `/model sonnet`, saved at medium | `smol`: sonnet, medium | `smol`: gpt-6.1-terra, medium |
+| Hard | `/effort xhigh` for the session | `slow`: opus, xhigh | `slow`: gpt-6.1-sol, xhigh |
+| Advisor or planning | Off by default. `claude --advisor fable` turns it on for one session. `/model fable` is saved at xhigh | `plan` and `advisor`: fable, xhigh | `plan` and `advisor`: gpt-6-astra, xhigh |
 
 A Codex profile sets only the session model and effort. Each role keeps its own pin. `--profile plan` does not select Codex's interactive Plan mode. OpenCode's `plan` and `advisor` presets cannot edit files, can spawn only `scout`, `reviewer`, and `security-reviewer`, and deny the Expo and Notion tools.
 
@@ -161,7 +163,7 @@ The config uses OpenCode 2's native format: one ordered `permissions` list in `o
 |---|---|---|
 | Claude Code | Script 40 runs `claude mcp add --scope user` into `~/.claude.json` and stores `${VAR}` literally | Notion through `/mcp` |
 | Codex | `mcp_servers` in `config.toml` with `bearer_token_env_var`. Write tools go to automatic review | `codex login`, then `codex mcp login Notion` |
-| OpenCode | `mcp.servers` in `opencode.json`, with `Bearer {env:VAR}` headers and OAuth off for token servers | `/connect` for the OpenAI provider, then `opencode mcp auth Notion` |
+| OpenCode | `mcp.servers` in `opencode.json`, with `Bearer {env:VAR}` headers and OAuth off for token servers | `claude auth login`, `/connect` for Claude Agent, then `opencode mcp auth Notion` |
 
 Script 40 compares each server with its entry in `~/.claude.json` by URL and `Authorization` header. It adds a missing server, re-registers a changed one, and skips an unchanged one, because re-registering clears its OAuth login. A server deleted from `mcp.toml` stays registered. Remove it with `claude mcp remove --scope user <name>`.
 
@@ -206,6 +208,7 @@ Playwright runs headless with a throwaway profile (`--headless --isolated`) and 
 - 2026-11-11: The agent CLIs follow Omarchy, which installs each one's latest release and updates it every four hours, instead of a mise pin here. CI checks the config against the latest releases. OpenCode 2 ignores V1 plugins and renames the permission actions, so its config moved to the native V2 format. A fake-model run showed OpenCode 2 already covers four of the V1 plugin's five checks. The fifth, a resume under another agent's name, let a planner's session spawn a writer, so a smaller V2 plugin keeps it.
 - 2026-11-12: `claude`, `codex`, `opencode`, `gh`, `uv`, and `claude-agent-acp` are pinned in mise here, and `miserc.toml` makes mise skip Omarchy's tool list. This replaces the 2026-11-11 choice to follow Omarchy. The owner wants an agent version to change only on a deliberate bump, and does not use the other agent CLIs that list offered. CI checks the config against the pins.
 - 2026-12-09: Codex and OpenCode moved off GPT-6.2 after the Lily POC run repeatedly stopped with work still open. Sol pins moved to GPT-6.1 Sol. `plan` and `advisor` returned to GPT-6 Astra.
+- 2026-12-14: OpenCode moved from GPT to the Claude Agent provider, which drives the local Claude Code login, so it matches Claude Code's models. Its role files read `model` and `effort` from the Claude Code agent files, and its five presets follow Claude Code's session tiers. Codex keeps GPT. OpenCode's own tools and permissions still apply, and Claude Code's settings, `CLAUDE.md`, hooks, and MCP servers are not loaded. OpenCode gives a Claude model `edit` and `write` where it gives a GPT model `patch`, so the CI fixture drives those two.
 
 ## Validation
 

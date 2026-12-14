@@ -13,4 +13,4 @@
 {{-   end -}}
 {{-   $instructions = printf "Load the %s %s before you start.\n\n%s" (join " and " $skills) $noun $instructions -}}
 {{- end -}}
-{{- dict "description" $metadata.description "instructions" $instructions | toJson -}}
+{{- dict "description" $metadata.description "instructions" $instructions "model" $metadata.model "effort" $metadata.effort | toJson -}}

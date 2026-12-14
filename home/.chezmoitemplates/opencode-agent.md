@@ -33,7 +33,7 @@
 ---
 description: {{ $definition.description | toJson }}
 mode: subagent
-model: {{ printf "openai/%s#%s" $role.model $role.effort | toJson }}
+model: {{ printf "claude-agent/%s#%s" $definition.model $definition.effort | toJson }}
 permissions: {{ $permissions | toJson }}
 ---
 

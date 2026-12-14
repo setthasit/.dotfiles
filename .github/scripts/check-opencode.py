@@ -20,6 +20,9 @@ PRESETS = (("default", "build"), ("smol", "smol"), ("slow", "slow"), ("plan", "p
 GUARD_PLUGINS = (Path(".config/opencode/plugins/subagent-guard/index.js"),
                  Path(".config/opencode/plugins/home-config-guard/index.js"))
 READ_ONLY_PRESETS = {"plan", "advisor"}
+# Claude Code's session tiers: default and Hard on opus, Light on sonnet, advisor and planning on fable.
+CLAUDE_PRESETS = {"default": ("opus", "high"), "smol": ("sonnet", "medium"), "slow": ("opus", "xhigh"),
+                  "plan": ("fable", "xhigh"), "advisor": ("fable", "xhigh")}
 MAINTENANCE_AGENTS = {"build", "smol", "slow"} | {name for name, permissions in agent_roles.PINNED_PERMISSIONS.items()
                                                   if permissions != "project-read"}
 AGENT_FILE_RULES = {f"{prefix}{root}/{directory}/*" for prefix in ("", "*/") for root in (".opencode", ".claude", ".agents")
@@ -60,8 +63,8 @@ def decision(rules, action, resource):
     return effect
 
 
-def model_ref(codex):
-    return {"id": codex["model"], "providerID": "openai", "variant": codex["model_reasoning_effort"]}
+def model_ref(model, effort):
+    return {"id": model, "providerID": "claude-agent", "variant": effort}
 
 
 def verify_agents(home, agents):
@@ -75,7 +78,8 @@ def verify_agents(home, agents):
         agent = agents[name]
         codex = tomllib.loads((home / ".codex/agents" / f"{name}.toml").read_text())
         assert agent["mode"] == "subagent", (name, agent["mode"])
-        assert agent["model"] == model_ref(codex), (name, agent["model"])
+        claude = agent_roles.frontmatter(home / ".claude/agents" / f"{name}.md")
+        assert agent["model"] == model_ref(claude["model"], claude["effort"]), (name, agent["model"])
         assert agent["system"].strip() == codex["developer_instructions"]
         rules = agent["permissions"]
         assert decision(rules, "grep", "fixture") == "allow"
@@ -96,10 +100,9 @@ def verify_agents(home, agents):
             for tool in ("webfetch", "websearch", "Expo_write", "context7_query", "future_mcp_write", "execute"):
                 assert decision(rules, tool, "*") == "deny", (name, tool)
     for profile, name in PRESETS:
-        codex = tomllib.loads((home / ".codex" / f"{profile}.config.toml").read_text())
         agent = agents[name]
         assert agent["mode"] == "primary", (name, agent["mode"])
-        assert agent["model"] == model_ref(codex), (name, agent["model"])
+        assert agent["model"] == model_ref(*CLAUDE_PRESETS[profile]), (name, agent["model"])
         rules = agent["permissions"]
         assert decision(rules, "grep", "fixture") == "allow"
         assert decision(rules, "external_directory", "/tmp/disposable/*") == "allow"
@@ -112,7 +115,7 @@ def verify_agents(home, agents):
             assert decision(rules, "edit", "ordinary.txt") == "deny"
             assert decision(rules, "subagent", "task") == "deny"
             assert decision(rules, "subagent", "scout") == "allow"
-    assert agents["title"]["model"]["id"] == "gpt-6-luna", agents["title"]["model"]
+    assert agents["title"]["model"]["id"] == "haiku", agents["title"]["model"]
     for name in ("title", "summary", "compaction"):
         assert decision(agents[name]["permissions"], "read", "ordinary.txt") == "deny", (name, "maintenance agent")
     print("PASS: shared policy, every role body and pin in agents.toml, restricted nested delegation, and five presets")

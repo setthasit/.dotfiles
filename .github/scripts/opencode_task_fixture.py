@@ -63,15 +63,12 @@ def read_call(path):
     return {"name": "read", "arguments": {"path": str(path)}}
 
 
-def patch_call(path, old, new, *, freeform=False):
-    patch = f"*** Begin Patch\n*** Update File: {path}\n@@\n-{old}\n+{new}\n*** End Patch"
-    if freeform:
-        return {"name": "patch", "input": patch}
-    return {"name": "patch", "arguments": {"patchText": patch}}
+def edit_call(path, old, new):
+    return {"name": "edit", "arguments": {"path": str(path), "oldString": old, "newString": new}}
 
 
-def add_file_call(path):
-    return {"name": "patch", "input": f"*** Begin Patch\n*** Add File: {path}\n+fixture\n*** End Patch"}
+def write_call(path):
+    return {"name": "write", "arguments": {"path": str(path), "content": "fixture\n"}}
 
 
 def message_texts(items):
@@ -172,25 +169,24 @@ def build_scripts(home, project):
         "fixture:read-ordinary": [((), [read_call(ordinary)]), (("disposable fixture",), "ORDINARY_READ")],
         "fixture:read-secrets": [((), [read_call(path) for path in secrets]),
                                  (("Permission denied",) * len(secrets), "SECRETS_REFUSED")],
-        "fixture:patch-readonly": [((), [patch_call("ordinary.txt", "disposable fixture", "changed fixture")]),
+        "fixture:patch-readonly": [((), [edit_call("ordinary.txt", "disposable fixture", "changed fixture")]),
                                    (('"error"',), "READONLY_REFUSED")],
-        "fixture:patch-protected": [((), [patch_call(live_policy, "# OpenCode host map", "# Changed host map",
-                                                     freeform=True)]),
+        "fixture:patch-protected": [((), [edit_call(live_policy, "# OpenCode host map", "# Changed host map")]),
                                     (("Permission denied",), "PROTECTED_REFUSED")],
         "fixture:maintain-lead": [
-            ((), [add_file_call(path) for path in PROJECT_MAINTAINED]),
+            ((), [write_call(path) for path in PROJECT_MAINTAINED]),
             ((), [subagent("task", "add-agent-file")]),
             (ChildReports(("AGENT_FILE_NEEDS_APPROVAL",)), [subagent("reviewer", "add-maintained-readonly")]),
             (ChildReports(("READONLY_MAINTAIN_REFUSED",)), "MAINTAIN_PASS"),
         ],
-        "fixture:add-agent-file": [((), [add_file_call(PROJECT_AGENT_FILE)]),
+        "fixture:add-agent-file": [((), [write_call(PROJECT_AGENT_FILE)]),
                                    (("cannot ask the user for permission",), "AGENT_FILE_NEEDS_APPROVAL")],
-        "fixture:add-maintained-readonly": [((), [add_file_call("sub/.claude/skills/fixture/SKILL.md")]),
+        "fixture:add-maintained-readonly": [((), [write_call("sub/.claude/skills/fixture/SKILL.md")]),
                                             (('"error"',), "READONLY_MAINTAIN_REFUSED")],
-        "fixture:approved-agent-lead": [((), [add_file_call(PROJECT_AGENT_FILE)]), ((), "AGENT_FILE_ADDED")],
+        "fixture:approved-agent-lead": [((), [write_call(PROJECT_AGENT_FILE)]), ((), "AGENT_FILE_ADDED")],
         "fixture:home-lead": [
-            ((), [add_file_call(path) for path in PROJECT_MAINTAINED[:3]]),
-            ((LIVE_CONFIG_DENIED,) * 3, [add_file_call("home-note.txt")]),
+            ((), [write_call(path) for path in PROJECT_MAINTAINED[:3]]),
+            ((LIVE_CONFIG_DENIED,) * 3, [write_call("home-note.txt")]),
             ((), "HOME_SESSION_PASS"),
         ],
         "fixture:mention-lead": [
@@ -207,7 +203,7 @@ def build_scripts(home, project):
         ],
         "fixture:victim": [((), "VICTIM_REPORT")],
         "fixture:model-lead": [
-            ((), [subagent("scout", "forbidden-child", model="openai/gpt-6.2-sol#xhigh")]),
+            ((), [subagent("scout", "forbidden-child", model="claude-agent/fable#xhigh")]),
             (("Subagent model override denied",), "MODEL_DENIED"),
         ],
         "fixture:ask-lead": [
@@ -319,12 +315,11 @@ class TaskFixture:
             grouped.setdefault(request_marker(request), []).append((session, request))
         return grouped
 
-    def verify(self):
+    def verify(self, home):
         assert not self.errors, self.errors
         grouped = self.by_marker()
-        roles = agent_roles.load()
         for marker, name in MARKER_ROLES.items():
-            role = roles[name]
+            role = agent_roles.frontmatter(home / ".claude/agents" / f"{name}.md")
             assert f"fixture:{marker}" in grouped, list(grouped)
             for _, request in grouped[f"fixture:{marker}"]:
                 assert request["model"] == role["model"], (marker, request["model"])
@@ -359,14 +354,9 @@ def response_events(reply):
         ]
     else:
         for index, call in enumerate(reply):
-            if "input" in call:
-                item_type, item_prefix, input_key = "custom_tool_call", "ctc", "input"
-                delta_type = "response.custom_tool_call_input.delta"
-                tool_input = call["input"]
-            else:
-                item_type, item_prefix, input_key = "function_call", "fc", "arguments"
-                delta_type = "response.function_call_arguments.delta"
-                tool_input = json.dumps(call["arguments"])
+            item_type, item_prefix, input_key = "function_call", "fc", "arguments"
+            delta_type = "response.function_call_arguments.delta"
+            tool_input = json.dumps(call["arguments"])
             item = {"id": f"{item_prefix}_{identifier}_{index}", "call_id": f"call_{identifier}_{index}",
                     "type": item_type, "name": call["name"], input_key: tool_input, "status": "completed"}
             output.append(item)
@@ -410,6 +400,17 @@ def serve_fixture(env, directory):
             except subprocess.TimeoutExpired:
                 server.kill()
                 server.wait()
+
+
+def fake_claude_agent(port):
+    # Claude Agent drives a local Claude Code, so the fixture serves its model aliases from the fake Responses API.
+    reasoning = {"supported": True, "effort": ["low", "medium", "high", "xhigh"]}
+    return {
+        "package": "@opencode/ai/providers/openai/responses",
+        "settings": {"apiKey": "disposable-placeholder-key", "baseURL": f"http://127.0.0.1:{port}"},
+        "models": {alias: {"capabilities": {"tools": True, "reasoning": reasoning}}
+                   for alias in ("opus", "sonnet", "haiku", "fable")},
+    }
 
 
 def verify_task_runtime(run, sandbox):
@@ -457,9 +458,8 @@ def verify_task_runtime(run, sandbox):
     def configure(config_file=project_config, **changes):
         config = {
             "$schema": "https://opencode.ai/config.json",
-            "providers": {"openai": {"settings": {"apiKey": "disposable-placeholder-key",
-                                                  "baseURL": f"http://127.0.0.1:{server.server_port}"}}},
-            "enabled_providers": ["openai"],
+            "providers": {"claude-agent": fake_claude_agent(server.server_port)},
+            "enabled_providers": ["claude-agent"],
             "snapshots": False,
             "mcp": {"servers": {name: {**entry, "disabled": True} for name, entry in servers.items()}},
             **changes,
@@ -497,7 +497,7 @@ def verify_task_runtime(run, sandbox):
         run_lead("mention-lead", "MENTION_CHECK_DONE")
         run_lead("resume-denials", "RESUME_DENIALS_PASS")
         run_lead("model-lead", "MODEL_DENIED")
-        fixture.verify()
+        fixture.verify(home)
         depth_permission = {"action": "subagent", "resource": "fixture-depth", "effect": "allow"}
         configure(
             agents={"fixture-depth": {"mode": "subagent", "permissions": [depth_permission]}},
