@@ -31,7 +31,7 @@ Reached from `SKILL.md` in Edit or Detect mode, before returning. Answer each li
 14. Every row of the pattern table in `SKILL.md` is gone or was flagged for the user.
 15. Weasel attribution has a named source, or the user was asked for one.
 16. The piece ends on a concrete point, takeaway, or next action, not a kicker or a recap.
-17. No formatting slop: no emoji heading, decorative bold, two-item list, or header over a tiny section.
+17. No formatting slop: no emoji heading, decorative bold, two-item list, header over a tiny section, or list that labels only some items.
 
 ## Final read
 

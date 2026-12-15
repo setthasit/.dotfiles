@@ -51,6 +51,7 @@ Edit and Detect: run `references/edit-checklist.md` before returning.
 
 - Format follows the content. No emoji in headings. No bold sprinkled mid-sentence. No header over a two-sentence section.
 - Bullets for parallel items or steps. Two sentences of prose beat a two-item list.
+- Items in one list share one form. Either every item opens with a label ("Ask before acting:") or none does, and either every item is a sentence or none is. Mixing them reads as items written at different times.
 
 **Last read**
 
