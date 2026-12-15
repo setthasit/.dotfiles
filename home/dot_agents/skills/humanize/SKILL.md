@@ -30,10 +30,11 @@ Edit and Detect: run `references/edit-checklist.md` before returning.
 **Sentences**
 
 - Write complete sentences. Each keeps its subject, its verb, its articles, and the word that ties it to the sentence before: because, so, but, then, which. Text that reads as notes or keywords has failed, however short it is.
-- One point per sentence. Two claims share a sentence when one explains the other. Join them with because, so, but, or which.
+- One point per sentence. Two claims share a sentence when one explains, limits, or follows from the other. Join them with because, so, but, which, when, or although.
+- Vary sentence length. Three short sentences in a row with the same subject-verb-object shape read as machine-made. Join two that explain each other, or give one its reason or condition in a clause. Keep a short sentence for the point that needs weight.
 - No em dash. No semicolon inside a sentence. No colon after a complete clause. Rewrite with a word that names the link (and, but, so, because, which means, instead), or split into two sentences and open the second with that word.
 - Keep the colon after a label at the start of a line or bullet ("Asks before acting:", "Example that fails it:"), before a bulleted list or quoted text, and inside code, times, and ratios. A full stop there is wrong ("Example that fails it. 'The log…'"). Any other colon joins two clauses. Read it aloud as "which means", "because", "instead", or "namely", then write that word or end the sentence.
-- Active voice with a real subject. "The team shipped it Tuesday", not "the decision emerged". An object never does a human verb.
+- Active voice with a real subject. "The team shipped it Tuesday", not "the decision emerged". An object never does a human verb ("every file agrees with the requester").
 - Direct verbs. "Made a decision" → "decided". "Has the ability to" → "can". "Serves as" → "is".
 - Prefer sentence case after a label colon unless grammar, a proper noun, a title, or code needs otherwise.
 
@@ -42,7 +43,7 @@ Edit and Detect: run `references/edit-checklist.md` before returning.
 - Plain words over impressive ones. Spell out an acronym the first time unless the user already used it.
 - Literal over figurative. No metaphor, wordplay, or coined label where a plain word works.
 - Concrete over abstract. Name the file, the command, the number, the exact error. "Cut deploy time from 40 minutes to 4" beats "improved efficiency".
-- One word per thing. Repeat the clear word. Never rotate synonyms for style.
+- One word per thing. Repeat the clear word. Never rotate synonyms for style, and never rename a thing after naming it ("the public organizer list", later "the directory"; "the request check", later "the validator").
 - Portability test: a sentence that could move unchanged to another product, team, or topic is filler. Cut it, or replace it with a fact, a mechanism, or a consequence specific to this subject.
 - No compliments, no "great question", no marketing adjectives. State uncertainty once, plainly, with what was not verified. No hedge stacks.
 
@@ -68,6 +69,7 @@ Often empty, cut when they delay the point: it's worth noting, it's important to
 | Pattern | Example | Fix |
 |---|---|---|
 | Binary contrast | "The question isn't the model. It's the eval." | State Y: "The eval matters more than the model." |
+| Corrective tag | A short sentence after a claim that limits or denies it: "…because it stays off the public list. That is true only of the list." / "Being off the list does not make it safe." | Put the limit inside the claim's sentence: "It stays off the public list, but the profile page still serves it to anyone." |
 | Negative listing | "Not a X. Not a Y. A Z." | Say Z |
 | Throat-clearing opener | "Here's the thing", "Let me be clear", "I'll be honest" | Delete, state the point |
 | Faux-insight setup | "What most people get wrong", "Here's what nobody tells you" | Delete the setup, keep the claim |
@@ -79,8 +81,8 @@ Often empty, cut when they delay the point: it's worth noting, it's important to
 | Weasel attribution | "Experts agree", "studies show", "many argue" | Name the source or cut the claim. No source → ask, never invent one |
 | Dramatic fragments | "That's it. That's the whole thing." | Complete sentences |
 | Telegraphic compression | "Root cause: stale cache. Fix: flush on deploy. Tests green." | Full sentences with the links kept: "The cache was stale, so the fix flushes it on every deploy. The tests pass." |
-| Robotic rhythm | Every paragraph the same shape, stacked punchy fragments | Vary shape only where it helps the point |
-| Fake-profound kicker | A last line that turns the point into an aphorism | Delete it. End on the clearest concrete sentence already there |
+| Robotic rhythm | Every paragraph the same shape, stacked punchy fragments, runs of same-length declaratives | Join sentences that explain each other. Keep short ones only for weight |
+| Fake-profound kicker | A last line that turns the point into an aphorism, or restates in a short plain sentence a reason the text already gave ("The warning does not stop the address going out.") | Delete it. End on the clearest concrete sentence already there |
 | Summary-recap ending | "In conclusion", "Overall", a final paragraph that restates | Delete. End on the last concrete point or next action |
 
 ## Edit mode: keep the writer's voice
