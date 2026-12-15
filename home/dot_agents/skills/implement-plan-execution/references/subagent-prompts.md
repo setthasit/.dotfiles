@@ -22,7 +22,7 @@ Find and report:
 5. Gotchas: shared state, generated code, migrations, anything that breaks if changed
 
 Constraints:
-- Pointers and one-line notes only. Do NOT paste file contents
+- Pointers and one-line notes only. Do not paste file contents
 - If something does not exist, say so explicitly. Do not infer it
 - Max 25 lines
 ```
@@ -66,7 +66,7 @@ Never open, search, diff, or `git show` these paths at any commit, or look in an
 Your tests fail until those tasks land: a run of your own test cases failing for the reason Done when states is your done line, reported as the part brief says. Fix every other failure.
 
 ### Rules
-- Implement ONLY this task. No extra features, no drive-by refactors
+- Implement only this task. No extra features, no drive-by refactors
 - Add or update tests covering the scenarios served, asserting real values. Before writing one, read **One behaviour, one test** and **Fast and parallel-safe** in `~/.agents/skills/clean-code/references/test-quality.md`: extend an existing test before adding one, and parametrize cases that differ only in data
 - Run only the tests related to your change before reporting: the test files in Files, plus the tests that load a file you changed. [related-test command from the part brief, or "Find them by searching the test folder for each changed file's path or exported name"], [with the part brief's order-check and slow-tests flags, when it names them]. Never run the full suite: VERIFY runs it. No related test found → say so in the report
 - A stop hook may run the repo's writer checks when you finish and send a failure back. Fix a failure inside Files and finish again. A failure still there, or outside Files → name each failing check under Verification in your report
@@ -74,9 +74,9 @@ Your tests fail until those tasks land: a run of your own test cases failing for
 - A driver, smoke, or soak script: look in the repo's tools and in [plan dir]/scripts/ first. A script later tasks or phases will run again belongs in the repo, and only when Files names it. A one-off goes in [scripts directory]/ and is named in your report
 - UI, mobile, TUI, or CLI change → leave it runnable and name in your report the exact command, route, screen, or flag needed to reach it. At the end of the part a Tester operates it and a Design review judges how it looks. You certify neither yourself
 - A visual change → use the repo's existing components and design tokens, never a hand-rolled colour, spacing, radius, or shadow, and handle the loading, empty, and error states the scenarios state
-- Do NOT commit. Leave changes unstaged. Do NOT edit any file in the plan directory, apart from your report files and [plan dir]/scripts/ (shared tree only)
+- Do not commit. Leave changes unstaged. Do not edit any file in the plan directory, apart from your report files and [plan dir]/scripts/ (shared tree only)
 - Commit as the Writer section of `references/worktrees.md` says. Never edit a plan file. Write your report and one-off scripts only where it says (task worktrees only)
-- Do NOT mention the plan anywhere you write: no plan filename, task ID, phase number, or requirement ID in code, comments, tests, config, or docs
+- Do not mention the plan anywhere you write: no plan filename, task ID, phase number, or requirement ID in code, comments, tests, config, or docs
 
 ### Previous review feedback (retry only)
 [Selected findings verbatim under their axis headings, with IDs and levels. Address only these.]

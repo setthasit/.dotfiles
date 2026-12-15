@@ -45,7 +45,7 @@ For each factor answer `independent` with path:line evidence, `conflict` with th
 | Behaviour | Neither phase's acceptance measures the other's result, and neither design assumes something the other changes |
 | Setup | A fresh checkout installs and runs with a command the repo defines. Name it |
 
-### Output - MAX 25 LINES
+### Output - at most 25 lines
 [factor]: independent | conflict | unknown - [evidence]
 Lane setup: [commands a fresh worktree runs before its first test]
 Lane run rules: phase [A]: [ports, data paths, browser rule] | phase [B]: [the same]

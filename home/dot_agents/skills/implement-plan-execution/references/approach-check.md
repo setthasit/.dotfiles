@@ -28,7 +28,7 @@ Read task [ID] in [phase file path], then [approach note path]. Read `## Securit
 2. Each thing the note relies on: check it against the library's source or docs, or a cheap command that changes no state
 3. A simpler approach that closes the same risk
 
-### Output - MAX 15 LINES
+### Output - at most 15 lines
 VERDICT: PASS | FAIL
 Routes: [concrete input or sequence → the harm, or none]
 Unchecked: [what the approach relies on that you could not check, or none]

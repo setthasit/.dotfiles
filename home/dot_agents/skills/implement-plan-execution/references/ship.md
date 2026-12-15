@@ -46,7 +46,7 @@ Craft criteria for this phase: [every `Craft:` Acceptance line mapped to this ph
 [last `## Verification` entry]
 Context only. It can explain a surface that will not start.
 
-### Output - MAX 25 LINES plus one line per finding
+### Output - at most 25 lines plus one line per finding
 VERDICT: PASS | FAIL
 Instrument: [tool or command used]
 Matrix: [rows observed out of total, each unobserved row named]
@@ -82,7 +82,7 @@ Claims to check. Each is live, closed by later code, or not a route.
 3. Each noted route: `live`, `closed` with the code that closed it, or `not a route`. A `live` route inside the Security scope is also a finding
 4. A route outside the Security scope goes under Release items. It carries no level and no deduction. A control the code already has is never out of scope
 
-### Output - MAX 25 LINES plus one line per finding
+### Output - at most 25 lines plus one line per finding
 VERDICT: PASS | FAIL
 Noted routes: [each note → live | closed | not a route, with evidence]
 Findings: [ID, level, criterion, file:line, trigger and consequence, evidence -> fix]
@@ -125,7 +125,7 @@ Restate the work in repo terms: no plan filename, task ID, phase number, or requ
 - Not verified
 - Accepted as-is: findings deliberately kept, each with its reason
 
-### Output - MAX 40 LINES plus one line per finding
+### Output - at most 40 lines plus one line per finding
 VERDICT: READY | NOT READY
 Suite: [pass/fail, failing names, case count and wall-clock against the baseline]
 Unserved scenarios: [list or none]
@@ -146,7 +146,7 @@ Score: [score]. Decision: [PASS | FIX | BLOCKED]. Deductions: [IDs]
 Queued: ship [N] - ship [N] [finding ID] [level] - [path:line] - [fix]
 ```
 
-A blocker or material finding becomes a fix task in `Ship fixes`, as today. The `ship [N]` cleanup runs at the **Ship** opening, before the next `## Ship started`, so it rides the rerun those fix tasks cause and adds none of its own. No `## Ship started` follows the phase's first `## Decision - ship [N]`, that decision added no `Ship fixes` task, and the ledger holds a `Queued: ship [N] - ` line → go back to the **Ship** opening now: the cleanup runs, then its rerun.
+A blocker or material finding becomes a fix task in `Ship fixes`. The `ship [N]` cleanup runs at the **Ship** opening, before the next `## Ship started`, so it rides the rerun those fix tasks cause and adds none of its own. No `## Ship started` follows the phase's first `## Decision - ship [N]`, that decision added no `Ship fixes` task, and the ledger holds a `Queued: ship [N] - ` line → go back to the **Ship** opening now: the cleanup runs, then its rerun.
 
 ### Ship rerun
 

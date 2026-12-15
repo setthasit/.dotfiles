@@ -51,7 +51,7 @@ Read the `implement-plan-execution` skill's `references/review-prompts.md`. Appl
 ### Security depth
 A missing control is a finding at full strength: no authorization or ownership check, injection, a secret in code, no validation at a trust boundary, a refusal case a `Done when` line names. A route around a control the diff already has, such as resource exhaustion, a parser trick, or a chained bypass, that no `Done when` line names is a Security note: it carries no level and no deduction, and the phase-end security review judges it.
 
-### Output - MAX 18 LINES plus one line per finding
+### Output - at most 18 lines plus one line per finding
 VERDICT: PASS | FAIL
 Scenario trace: [scenario ID → test name or observed behaviour, one per line]
 Coverage: [assigned criteria reviewed and prevented coverage]

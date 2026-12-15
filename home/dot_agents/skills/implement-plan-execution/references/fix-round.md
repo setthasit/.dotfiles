@@ -25,18 +25,18 @@ Resume the writer that made the change by message. Gone → a fresh writer of th
 ### Acceptance
 Read [resolved shared rubric path]. Mandatory criteria: [verbatim]. Current decision and deductions: [coordinator result]. Fix the selected findings, then stop. Do not pursue 100.
 
-### Kept - do NOT change
+### Kept - leave unchanged
 [Findings kept on purpose, each accepted as-is or queued for the cleanup, with its reason. Omit if none.]
 
 ### Diagnosis (after the third failed review only)
 [The DIAGNOSE report verbatim, and the fix or check it recommends. Omit otherwise.]
 
 ### Rules
-- Fix ONLY what the findings name. No adjacent improvements
+- Fix only what the findings name. No adjacent improvements
 - A finding you disagree with: change nothing, state why with evidence. The judge resolves disputes. The writer cannot delete a deduction
 - A finding needing a signature change, a new file, or logic moved between files: say so and stop. It is re-scoped as its own task, not a fix
-- Run only the tests related to the files this round touched before reporting, as the CODE prompt's Rules say. Every long command runs under a time limit. Do NOT edit the plan, or mention the plan anywhere you write
-- Leave changes unstaged. Do NOT commit (shared tree only)
+- Run only the tests related to the files this round touched before reporting, as the CODE prompt's Rules say. Every long command runs under a time limit. Do not edit the plan, or mention the plan anywhere you write
+- Leave changes unstaged. Do not commit (shared tree only)
 - Commit this fix as a new commit, as the Writer section of the `implement-plan-execution` skill's `references/worktrees.md` says. Your short report adds `Worktree:` and `Commits:` by its step 8, `Commits:` starting at [base] (task worktrees only)
 
 ### Self-check and proof (writer proof on only)
@@ -93,7 +93,7 @@ Read its `Proof:` lines as claims to check, by the `## Proof` section of the `im
 3. `Done when` and mandatory criteria still hold: [verbatim]. Tester: re-walk every line on the surface. Design review: re-render every screen the edit touches
 4. A defect you now see on a line the edit did not touch: report it, marked `unchanged`. The rubric decides whether it deducts
 
-### Output - MAX 15 LINES plus one line per finding
+### Output - at most 15 lines plus one line per finding
 VERDICT: PASS | FAIL
 Evidence: [Tester and Design review: screenshot or transcript per line or screen re-checked]
 Prior findings: [finding ID -> resolved with evidence | remains with reason]

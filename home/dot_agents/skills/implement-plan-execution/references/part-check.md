@@ -20,7 +20,7 @@ Run at a part boundary, step 2 of `references/ship.md`. Under queue close it run
 
 ## Red suite
 
-Reached when a full-suite run fails after tasks closed: the VERIFY in step 3, or a red run in `references/ship.md`. The host map names no rolling dispatch → this section is off, and step 3's `Files` rule and `references/ship.md` apply as before.
+Reached when a full-suite run fails after tasks closed: the VERIFY in step 3, or a red run in `references/ship.md`. The host map names no rolling dispatch → this section is off, and step 3's `Files` rule and `references/ship.md` apply.
 
 1. Candidates: every `done` entry with a hash, tasks and cleanups, after this phase's latest green full-suite entry: a `## Verification - part ...` entry whose first line starts `PASS`, or a `## Ship review` entry whose `Suite:` line reads `pass`. A batch `## Verification` entry never counts. None → every `done` entry since `## Phase started`
 2. Attribute each failing test to the one candidate whose `Files` hold the failing test file or the source path its failure names. A failing test in a blind test's `Files` is held by that blind test and by each task its `Blind test of:` line names, by **Part gate** in `references/blind-tests.md`. None or several → one `scout` with the ATTRIBUTE prompt below
@@ -68,7 +68,7 @@ Read [scenario IDs] in [requirements.md path], each block in full.
 3. Regression on the surface: the screens and commands still work for the paths they already had
 4. What a user would call broken even when no line names it: a dead control, an unreadable state, a silent failure, an unhandled loading or empty state
 
-### Output - MAX 15 LINES plus one line per finding
+### Output - at most 15 lines plus one line per finding
 VERDICT: PASS | FAIL
 Instrument: [MCP server name used, or the built-in path]
 Evidence: [screenshot per screen, or the transcript lines]
@@ -105,7 +105,7 @@ Read [scenario IDs] in [requirements.md path], each block in full, for the state
 ### Judge
 The six points of your agent definition, against the design source and patterns above: design source, tokens and components, states, responsive and platform fit, accessibility, feedback. Judge the screens as a set too: inconsistency between them is a finding. A verdict with no screenshot is not a verdict.
 
-### Output - MAX 15 LINES plus one line per finding
+### Output - at most 15 lines plus one line per finding
 VERDICT: PASS | FAIL
 Instrument: [MCP server name used, or the built-in path]
 Evidence: [screenshot per screen]

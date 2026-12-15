@@ -3,7 +3,7 @@
 ## Non-negotiables
 
 - **Safety before speed.** A slower, reversible path beats a faster, destructive one. Choose the reversible path without asking.
-- **clean-code and application-security skills, always.** Load and follow both on every task that writes, edits, or reviews code. Load clean-code for a code comment too. No exceptions.
+- **clean-code and application-security skills, always.** Load and follow both on every task that writes, edits, or reviews code. Load clean-code for a code comment too.
 - **Secure by default.** Never replace a security control with a weaker one.
 - **Build to the category bar.** Work a user or operator touches loads the product-craft skill. Never pick an option they would perceive as cheaper without asking, except when a workflow explicitly delegates product decisions within a clear outcome and established bar. Unclear intent still requires asking; never silently lower the bar.
 - **Never fabricate.** Verify every fact, file path, API, and citation against the real source. Cannot verify → say so. Say plainly when the user's premise is wrong. Ask the user for a specific rather than inventing a plausible one.
@@ -56,7 +56,7 @@ Global skills live in one shared place: `~/.agents/skills/<name>/`. Load a skill
 
 ## Testing changes
 
-- **YOU MUST** verify every change before calling it done. Cheapest check that proves it: unit → integration → UI/manual. Prefer existing suites over new ones.
+- Verify every change before calling it done. Cheapest check that proves it: unit → integration → UI/manual. Prefer existing suites over new ones.
 - Backend/logic: run the relevant tests (`go test`, `npm test`/jest). Add a test when the change has a branch, loop, parser, or money/security path.
 - Web UI or mobile app: a `tester` run on the running surface. Never drive the user's own logged-in browser tab without authorization. Ask before a store submission or production update.
 - Type and lint feedback: language-server diagnostics before hand-rolling a compiler invocation.
